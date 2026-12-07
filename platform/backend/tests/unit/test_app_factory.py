@@ -47,13 +47,13 @@ def test_valid_incoming_request_id_is_reused(client: TestClient) -> None:
     ["short", "a" * 65, "has space 12345", "inject\\nline12", "semi;colon1234", "ünïcode-12345"],
 )
 def test_invalid_incoming_request_id_is_replaced(client: TestClient, bad: str) -> None:
-    response = client.get("/t/ok", headers={"X-Request-ID": bad.encode("utf-8").decode("latin-1")})
+    response = client.get("/t/ok", headers={"X-Request-ID": bad.encode("utf-8")})
     assert response.headers["x-request-id"] != bad
     assert HEX32.match(response.headers["x-request-id"])
 
 
 def test_request_completed_is_logged_without_query_or_headers(
-    client: TestClient, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str], client: TestClient
 ) -> None:
     capsys.readouterr()
     response = client.get("/t/ok?token=QUERYSECRET", headers={"X-Custom": "HEADERVALUE"})

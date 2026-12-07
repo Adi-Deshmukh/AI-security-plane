@@ -1,7 +1,9 @@
 """Structured JSON logging pipeline (D-11, T-01-06)."""
 
+import io
 import json
 import logging
+import sys
 from typing import Any
 
 import pytest
@@ -185,3 +187,31 @@ def test_redact_event_runs_immediately_before_the_renderer(settings: Settings) -
     assert processors[-2] is redact_event
     assert isinstance(processors[-1], structlog.processors.JSONRenderer)
     assert processors.index(structlog.processors.format_exc_info) < processors.index(redact_event)
+
+
+def test_write_failure_never_dumps_the_raw_record(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    configure_logging(settings)
+    broken = io.StringIO()
+    broken.close()
+    fallback = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", broken)
+    monkeypatch.setattr(sys, "__stderr__", fallback)
+
+    logging.getLogger("uvicorn.error").error("raw %s", GHP)
+
+    notice = fallback.getvalue()
+    assert GHP not in notice
+    assert "raw" not in notice
+    assert "ValueError" in notice
+    assert "uvicorn.error" in notice
+
+
+def test_http_client_loggers_do_not_log_urls_at_info(
+    settings: Settings, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_logging(settings)
+    logging.getLogger("httpx").info("HTTP Request: GET https://h/x?code=QUERYSECRET")
+    logging.getLogger("httpcore").info("connect")
+    assert capsys.readouterr().err == ""

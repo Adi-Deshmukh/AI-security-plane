@@ -142,7 +142,7 @@ def test_schema_invalid_body_reports_only_loc_and_msg(client: TestClient) -> Non
 
 
 def test_unhandled_exception_is_generic_500_and_logged_redacted(
-    client: TestClient, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str], client: TestClient
 ) -> None:
     capsys.readouterr()
     # The default TestClient re-raises server exceptions: passing proves none escapes the app.

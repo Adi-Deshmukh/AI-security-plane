@@ -37,8 +37,34 @@ FOREIGN_LOGGERS: Final = (
 _LEVELS: Final = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 
-class _AiscpHandler(logging.StreamHandler[TextIO]):
-    """Marker subclass so the handler installed here can be found and replaced."""
+# Client libraries that log full request URLs (query strings included) at INFO.
+QUIETED_LOGGERS: Final = ("httpx", "httpcore")
+
+
+class _AiscpHandler(logging.Handler):
+    """Writes each formatted record to the *current* ``sys.stderr``.
+
+    Resolving the stream at emit time (instead of holding the object that was ``sys.stderr``
+    at configure time) keeps working when stderr is redirected or replaced.
+    """
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            stream: TextIO = sys.stderr
+            stream.write(self.format(record) + "\n")
+            stream.flush()
+        except RecursionError:
+            raise
+        except Exception:
+            self.handleError(record)
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        # The stdlib default prints the raw, unredacted message and arguments. Emit a fixed
+        # notice instead so a formatting/IO failure can never leak record content.
+        fallback = sys.__stderr__
+        if logging.raiseExceptions and fallback is not None:
+            error_type = type(sys.exc_info()[1]).__name__
+            fallback.write(f"aiscp logging error ({error_type}) in logger {record.name}\n")
 
 
 def _pre_chain() -> list[Processor]:
@@ -81,13 +107,16 @@ def configure_logging(settings: Settings) -> None:
             renderer,
         ],
     )
-    handler = _AiscpHandler(sys.stderr)
+    handler = _AiscpHandler()
     handler.setFormatter(formatter)
 
     root = logging.getLogger()
     _remove_root_handlers(root)
     root.addHandler(handler)
     root.setLevel(level)
+
+    for name in QUIETED_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     for name in FOREIGN_LOGGERS:
         foreign = logging.getLogger(name)
