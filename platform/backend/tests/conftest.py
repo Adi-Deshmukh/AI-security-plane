@@ -7,6 +7,8 @@ with freshly generated keys.
 
 import base64
 import os
+import sys
+from collections.abc import Iterator
 
 import pytest
 
@@ -14,6 +16,19 @@ import pytest
 def generate_key_b64() -> str:
     """Return base64 text of 32 random bytes (an AES-256 key)."""
     return base64.b64encode(os.urandom(32)).decode("ascii")
+
+
+@pytest.fixture(autouse=True)
+def _reset_logging() -> Iterator[None]:
+    """Undo ``configure_logging`` after each test.
+
+    The configured handler holds the stream that was ``sys.stderr`` when it was built (often a
+    capsys buffer that is closed after the test), so it must not leak into later tests.
+    """
+    yield
+    module = sys.modules.get("aiscp.core.logging")
+    if module is not None:
+        module.reset_logging()
 
 
 @pytest.fixture
