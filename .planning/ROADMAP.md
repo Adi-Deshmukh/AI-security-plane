@@ -29,7 +29,18 @@ The MVP moves in dependency order from a secure foundation to the full detection
   3. On the Settings page, the operator can save, replace and remove a GitHub PAT and an AI provider key, and set the model, base URL and scanning preferences. Afterwards the page shows only configured or not-configured status and timestamps. A secret that can no longer be decrypted shows a "re-enter required" state, and every credential change and login appears in the audit log.
   4. A canary secret stored through Settings never shows up in any API response, error body, log line or the browser DOM. API errors come back as consistent problem documents with a request ID and no stack traces or echoed input.
   5. The authenticated shell shows sidebar navigation (Dashboard, Repositories, Findings, Pipelines, Settings). The dashboard shows real backend health and settings status, and the unbuilt pages are clearly labelled placeholders. The frontend talks to the backend only through the same-origin `/api` proxy. ruff, mypy --strict, pytest on real Postgres, `alembic check` and the frontend lint, typecheck and tests each run with one command and fail on any error.
-**Plans**: TBD
+**Plans**: 10 plans in 7 waves
+Plans:
+- [ ] 01-01-PLAN.md — Compose Postgres 18, backend scaffold, fail-fast config, gate script (W1)
+- [ ] 01-02-PLAN.md — Structured logging + redaction, problem+json errors, request ID, create_app (W2)
+- [ ] 01-03-PLAN.md — Full Phase 1 schema, Alembic migration, seeded org, append-only audit (W2)
+- [ ] 01-04-PLAN.md — Identity services: argon2id, lockout, sessions, CSRF tokens, create-admin CLI (W3)
+- [ ] 01-06-PLAN.md — SecretBox AES-GCM + write-only settings services (W3)
+- [ ] 01-05-PLAN.md — Auth/health HTTP API, Origin + CSRF, deny-by-default route test (W4)
+- [ ] 01-07-PLAN.md — Settings API + canary-secret test (W5)
+- [ ] 01-08-PLAN.md — Next.js shell: login, sidebar, health dashboard, placeholders, frontend gates (W5)
+- [ ] 01-09-PLAN.md — Settings page + dashboard configuration card (W6)
+- [ ] 01-10-PLAN.md — Full-stack e2e (proxy smoke + Playwright DOM canary), ADRs 0001-0005, operator walkthrough (W7)
 **UI hint**: yes
 
 ### Phase 2: GitHub Repositories & Pipeline Core
