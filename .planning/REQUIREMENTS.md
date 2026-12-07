@@ -7,14 +7,14 @@
 
 ### Platform Foundation
 
-- [ ] **PLAT-01**: Operator can start PostgreSQL 18 for development and tests with one compose command; the database port is bound to 127.0.0.1 only and data lives in a named volume
-- [ ] **PLAT-02**: Backend refuses to start when required configuration (database URL, encryption key ring, session secret) is missing or malformed, with an error that names the setting but never prints its value
-- [ ] **PLAT-03**: Application-level secrets are read from environment variables / an env file that lives outside the repository; the repository only contains `.env.example`
+- [x] **PLAT-01**: Operator can start PostgreSQL 18 for development and tests with one compose command; the database port is bound to 127.0.0.1 only and data lives in a named volume
+- [x] **PLAT-02**: Backend refuses to start when required configuration (database URL, encryption key ring, session secret) is missing or malformed, with an error that names the setting but never prints its value
+- [x] **PLAT-03**: Application-level secrets are read from environment variables / an env file that lives outside the repository; the repository only contains `.env.example`
 - [ ] **PLAT-04**: Database schema is created and evolved only through Alembic migrations (no `create_all`); `alembic check` passes in CI
 - [ ] **PLAT-05**: `GET /api/v1/health/live` reports process liveness and `GET /api/v1/health/ready` reports database connectivity and migration-at-head status without authentication and without leaking configuration
-- [ ] **PLAT-06**: Every API error is returned as a consistent JSON problem document (type, title, status, detail, request_id); unexpected errors return a generic 500 without stack traces or internal details; validation errors never echo submitted input
-- [ ] **PLAT-07**: Backend emits structured JSON logs with a request ID per request; a redaction processor removes secrets (tokens, keys, passwords, cookies, authorization headers, known key formats) from all log output including third-party loggers
-- [ ] **PLAT-08**: Quality gates (ruff, mypy --strict, pytest against real PostgreSQL, frontend lint/typecheck/tests) run locally with one command each and fail on any error (no `|| true`)
+- [x] **PLAT-06**: Every API error is returned as a consistent JSON problem document (type, title, status, detail, request_id); unexpected errors return a generic 500 without stack traces or internal details; validation errors never echo submitted input
+- [x] **PLAT-07**: Backend emits structured JSON logs with a request ID per request; a redaction processor removes secrets (tokens, keys, passwords, cookies, authorization headers, known key formats) from all log output including third-party loggers
+- [x] **PLAT-08**: Quality gates (ruff, mypy --strict, pytest against real PostgreSQL, frontend lint/typecheck/tests) run locally with one command each and fail on any error (no `|| true`)
 
 ### Authentication (single-user)
 
@@ -118,14 +118,14 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PLAT-01 | Phase 1 | Pending |
-| PLAT-02 | Phase 1 | Pending |
-| PLAT-03 | Phase 1 | Pending |
+| PLAT-01 | Phase 1 | Complete |
+| PLAT-02 | Phase 1 | Complete |
+| PLAT-03 | Phase 1 | Complete |
 | PLAT-04 | Phase 1 | Pending |
 | PLAT-05 | Phase 1 | Pending |
-| PLAT-06 | Phase 1 | Pending |
-| PLAT-07 | Phase 1 | Pending |
-| PLAT-08 | Phase 1 | Pending |
+| PLAT-06 | Phase 1 | Complete |
+| PLAT-07 | Phase 1 | Complete |
+| PLAT-08 | Phase 1 | Complete |
 | AUTH-01 | Phase 1 | Pending |
 | AUTH-02 | Phase 1 | Pending |
 | AUTH-03 | Phase 1 | Pending |

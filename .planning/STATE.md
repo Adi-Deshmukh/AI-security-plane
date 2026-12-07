@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: context exhaustion at 75% (2026-12-07)
-last_updated: "2026-12-07T20:42:19.391Z"
+status: executing
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-07T21:14:54.319Z"
 last_activity: 2026-12-08 - Roadmap created (5 phases, 53/53 v1 requirements mapped)
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 10
-  completed_plans: 0
-  percent: 0
+  completed_plans: 2
+  percent: 20
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-08 - Roadmap created (5 phases, 53/53 v1 requirements mapped)
+Plan: 3 of 10 in current phase
+Status: In progress
+Last activity: 2026-12-08 - Completed 01-01 and 01-02 (foundation config; logging, errors, app factory)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 20%
 
 ## Performance Metrics
 
@@ -52,6 +52,8 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+| Phase 01 P01 | 25 min | 2 tasks | 21 files |
+| Phase 01 P02 | 45 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -66,6 +68,9 @@ Recent decisions affecting current work:
 - [Init]: venv and real `.env` live outside OneDrive (`UV_PROJECT_ENVIRONMENT=~/.venvs/aiscp`)
 - [Init]: Test DB is the compose Postgres `aiscp_test` (no testcontainers)
 - [Roadmap]: Celery+Redis vs Postgres `SKIP LOCKED` queue decision deferred to Phase 2 (ADR; approval needed if deviating from Celery)
+- [Phase 1]: 01-02: unhandled exceptions handled in outermost RequestContextMiddleware so 500s carry X-Request-ID; Exception handler kept as fallback
+- [Phase 1]: 01-02: log handler resolves sys.stderr at emit time and never dumps raw records; httpx/httpcore capped at WARNING
+- [Phase 1]: 01-02: redaction key rule is substring-based (over-masks by design); patterns include gh[pousr]_ and URL userinfo passwords
 
 ### Pending Todos
 
@@ -86,6 +91,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-07T20:42:19.388Z
-Stopped at: context exhaustion at 75% (2026-12-07)
+Last session: 2026-12-07T21:14:22.136Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None

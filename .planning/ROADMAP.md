@@ -31,8 +31,8 @@ The MVP moves in dependency order from a secure foundation to the full detection
   5. The authenticated shell shows sidebar navigation (Dashboard, Repositories, Findings, Pipelines, Settings). The dashboard shows real backend health and settings status, and the unbuilt pages are clearly labelled placeholders. The frontend talks to the backend only through the same-origin `/api` proxy. ruff, mypy --strict, pytest on real Postgres, `alembic check` and the frontend lint, typecheck and tests each run with one command and fail on any error.
 **Plans**: 10 plans in 7 waves
 Plans:
-- [ ] 01-01-PLAN.md — Compose Postgres 18, backend scaffold, fail-fast config, gate script (W1)
-- [ ] 01-02-PLAN.md — Structured logging + redaction, problem+json errors, request ID, create_app (W2)
+- [x] 01-01-PLAN.md — Compose Postgres 18, backend scaffold, fail-fast config, gate script (W1)
+- [x] 01-02-PLAN.md — Structured logging + redaction, problem+json errors, request ID, create_app (W2)
 - [ ] 01-03-PLAN.md — Full Phase 1 schema, Alembic migration, seeded org, append-only audit (W2)
 - [ ] 01-04-PLAN.md — Identity services: argon2id, lockout, sessions, CSRF tokens, create-admin CLI (W3)
 - [ ] 01-06-PLAN.md — SecretBox AES-GCM + write-only settings services (W3)
@@ -104,7 +104,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Application Foundation | 0/TBD | Not started | - |
+| 1. Application Foundation | 2/10 | In Progress|  |
 | 2. GitHub Repositories & Pipeline Core | 0/TBD | Not started | - |
 | 3. Scanning & Findings Dashboard | 0/TBD | Not started | - |
 | 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |
