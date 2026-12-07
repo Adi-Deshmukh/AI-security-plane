@@ -1,0 +1,31 @@
+# Local development database for the AI Security Control Plane.
+# Credentials come exclusively from the env file outside the repo:
+#   docker compose -f platform/compose.yaml --env-file "$AISCP_ENV_FILE" up -d --wait
+# (use platform/scripts/db-up.sh or db-up.ps1). No default passwords exist here.
+name: aiscp
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in backend.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in backend.env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in backend.env}
+    ports:
+      # Loopback only: the database is never exposed on external interfaces.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # postgres:18+ declares VOLUME /var/lib/postgresql and uses
+      # PGDATA=/var/lib/postgresql/18/docker, so the named volume is mounted at the parent.
+      - aiscp_pgdata:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  aiscp_pgdata:
+    name: aiscp_pgdata
