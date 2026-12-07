@@ -7,7 +7,6 @@ with freshly generated keys.
 
 import base64
 import os
-from collections.abc import Iterator
 
 import pytest
 
@@ -18,11 +17,11 @@ def generate_key_b64() -> str:
 
 
 @pytest.fixture
-def clean_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[pytest.MonkeyPatch]:
+def clean_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     for name in list(os.environ):
         if name.upper().startswith("AISCP_"):
             monkeypatch.delenv(name)
-    yield monkeypatch
+    return monkeypatch
 
 
 @pytest.fixture

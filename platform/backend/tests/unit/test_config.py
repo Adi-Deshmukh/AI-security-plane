@@ -58,9 +58,7 @@ def test_missing_required_setting_is_named(
     [
         pytest.param(CANARY, id="no-colon"),
         pytest.param(f"k1:{CANARY}!!", id="bad-base64"),
-        pytest.param(
-            "k1:" + base64.b64encode(CANARY.encode() * 2).decode(), id="wrong-length"
-        ),
+        pytest.param("k1:" + base64.b64encode(CANARY.encode() * 2).decode(), id="wrong-length"),
         pytest.param(f"{CANARY}!:{generate_key_b64()}", id="bad-kid"),
         pytest.param("x" * 17 + f":{generate_key_b64()}", id="kid-too-long"),
         pytest.param(f"k1:{generate_key_b64()},k1:{generate_key_b64()}", id="duplicate-kid"),
@@ -237,7 +235,7 @@ def _run_cli(env: dict[str, str], cwd: Path) -> subprocess.CompletedProcess[str]
     base = {k: v for k, v in os.environ.items() if not k.upper().startswith("AISCP_")}
     base.update(env)
     base["PYTHONUTF8"] = "1"
-    return subprocess.run(  # noqa: S603 - fixed argv built from sys.executable
+    return subprocess.run(
         [sys.executable, "-m", "aiscp.cli", "check-config"],
         env=base,
         cwd=cwd,

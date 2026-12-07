@@ -1,0 +1,246 @@
+"""Typed, fail-fast application configuration (D-09).
+
+Settings are read from ``AISCP_*`` environment variables and, when ``AISCP_ENV_FILE`` is set,
+from that env file (which lives outside the repository). Validation errors name the setting
+and never include the offending value.
+"""
+
+import base64
+import binascii
+import hmac
+import os
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import lru_cache
+from types import MappingProxyType
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
+
+from pydantic import (
+    PrivateAttr,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict, SettingsError
+
+ENV_PREFIX = "AISCP_"
+ENV_FILE_VAR = "AISCP_ENV_FILE"
+DB_URL_PREFIX = "postgresql+psycopg://"
+KEY_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,16}")
+KEY_LENGTH = 32
+MIN_SESSION_SECRET_LENGTH = 32
+
+
+class ConfigError(Exception):
+    """Configuration is missing or invalid. Messages never contain setting values."""
+
+
+@dataclass(frozen=True, repr=False)
+class KeyRing:
+    """Decoded AES-256 key ring. ``repr`` lists key ids only."""
+
+    keys: Mapping[str, bytes]
+    active_key_id: str
+
+    @property
+    def active_key(self) -> bytes:
+        return self.keys[self.active_key_id]
+
+    def __repr__(self) -> str:
+        return f"KeyRing(key_ids={sorted(self.keys)!r}, active_key_id={self.active_key_id!r})"
+
+    __str__ = __repr__
+
+
+def parse_key_ring(text: str) -> dict[str, bytes]:
+    """Parse ``kid:base64(32 bytes)[,kid:...]``. Errors never interpolate the input."""
+    entries = [entry.strip() for entry in text.split(",")]
+    if not text.strip() or any(not entry for entry in entries):
+        raise ValueError("must be a non-empty comma-separated list of kid:base64key entries")
+    keys: dict[str, bytes] = {}
+    for position, entry in enumerate(entries, start=1):
+        kid, sep, encoded = entry.partition(":")
+        if not sep:
+            raise ValueError(f"entry {position} must have the form kid:base64key")
+        if not KEY_ID_PATTERN.fullmatch(kid):
+            raise ValueError(f"entry {position} key id must match ^[A-Za-z0-9_-]{{1,16}}$")
+        try:
+            key = base64.b64decode(encoded, validate=True)
+        except binascii.Error, ValueError:
+            raise ValueError(f"entry {position} key is not valid base64") from None
+        if len(key) != KEY_LENGTH:
+            raise ValueError(f"entry {position} key must decode to exactly {KEY_LENGTH} bytes")
+        if kid in keys:
+            raise ValueError(f"entry {position} duplicates an earlier key id")
+        keys[kid] = key
+    return keys
+
+
+def _split_csv(value: Any) -> Any:
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",")]
+    return value
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", case_sensitive=False)
+
+    env: Literal["development", "test", "production"] = "development"
+    database_url: SecretStr
+    test_database_url: SecretStr | None = None
+    encryption_keys: SecretStr
+    active_key_id: str
+    session_secret: SecretStr
+    session_cookie_name: str = "aiscp_session"
+    cookie_secure: bool = False
+    session_idle_minutes: int = 720
+    session_absolute_days: int = 7
+    allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    allowed_hosts: Annotated[list[str], NoDecode] = ["localhost", "127.0.0.1"]
+    log_level: str = "INFO"
+    log_json: bool = True
+    lockout_threshold: int = 5
+    lockout_window_minutes: int = 15
+    lockout_duration_minutes: int = 15
+
+    _key_ring: KeyRing | None = PrivateAttr(default=None)
+
+    @field_validator("database_url")
+    @classmethod
+    def _check_database_url(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().startswith(DB_URL_PREFIX):
+            raise ValueError(f"must start with {DB_URL_PREFIX}")
+        return value
+
+    @field_validator("test_database_url")
+    @classmethod
+    def _check_test_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        raw = value.get_secret_value()
+        if not raw.startswith(DB_URL_PREFIX):
+            raise ValueError(f"must start with {DB_URL_PREFIX}")
+        try:
+            db_name = urlsplit(raw).path.lstrip("/")
+        except ValueError:
+            raise ValueError("is not a valid URL") from None
+        if not db_name.endswith("_test"):
+            raise ValueError("database name must end in _test")
+        return value
+
+    @field_validator("encryption_keys")
+    @classmethod
+    def _check_encryption_keys(cls, value: SecretStr) -> SecretStr:
+        parse_key_ring(value.get_secret_value())
+        return value
+
+    @field_validator("active_key_id")
+    @classmethod
+    def _check_active_key_id(cls, value: str, info: ValidationInfo) -> str:
+        keys = info.data.get("encryption_keys")
+        if isinstance(keys, SecretStr) and value not in parse_key_ring(keys.get_secret_value()):
+            raise ValueError("must name a key id present in AISCP_ENCRYPTION_KEYS")
+        return value
+
+    @field_validator("session_secret")
+    @classmethod
+    def _check_session_secret(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        raw = value.get_secret_value()
+        if len(raw) < MIN_SESSION_SECRET_LENGTH:
+            raise ValueError(f"must be at least {MIN_SESSION_SECRET_LENGTH} characters")
+        keys = info.data.get("encryption_keys")
+        if isinstance(keys, SecretStr):
+            for entry in keys.get_secret_value().split(","):
+                encoded = entry.strip().partition(":")[2]
+                if hmac.compare_digest(raw.encode(), encoded.encode()):
+                    raise ValueError("must differ from every AISCP_ENCRYPTION_KEYS key")
+        return value
+
+    @field_validator("cookie_secure")
+    @classmethod
+    def _check_cookie_secure(cls, value: bool, info: ValidationInfo) -> bool:
+        if info.data.get("env") == "production" and not value:
+            raise ValueError("must be true when AISCP_ENV=production")
+        return value
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: Any) -> Any:
+        return _split_csv(value)
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _check_origins(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("must contain at least one origin")
+        for position, origin in enumerate(value, start=1):
+            message = f"entry {position} must be an origin of the form scheme://host[:port]"
+            try:
+                parts = urlsplit(origin)
+                _ = parts.port
+            except ValueError:
+                raise ValueError(message) from None
+            if (
+                parts.scheme not in {"http", "https"}
+                or not parts.hostname
+                or parts.username is not None
+                or parts.path
+                or parts.query
+                or parts.fragment
+                or origin.endswith(("?", "#"))
+            ):
+                raise ValueError(message)
+        return value
+
+    @field_validator("allowed_hosts", mode="before")
+    @classmethod
+    def _split_hosts(cls, value: Any) -> Any:
+        return _split_csv(value)
+
+    @field_validator("allowed_hosts")
+    @classmethod
+    def _check_hosts(cls, value: list[str]) -> list[str]:
+        if not value or any(not host for host in value):
+            raise ValueError("must be a comma-separated list of non-empty host names")
+        return value
+
+    def key_ring(self) -> KeyRing:
+        """Return the decoded key ring (parsed once, then cached)."""
+        if self._key_ring is None:
+            keys = parse_key_ring(self.encryption_keys.get_secret_value())
+            self._key_ring = KeyRing(keys=MappingProxyType(keys), active_key_id=self.active_key_id)
+        return self._key_ring
+
+    def model_post_init(self, context: Any, /) -> None:
+        self.key_ring()
+
+
+def _format_validation_error(err: ValidationError) -> str:
+    lines = []
+    for detail in err.errors(include_input=False, include_url=False, include_context=False):
+        loc = detail["loc"]
+        name = f"{ENV_PREFIX}{str(loc[0]).upper()}" if loc else "configuration"
+        lines.append(f"  {name}: {detail['msg']}")
+    return "invalid configuration:\n" + "\n".join(lines)
+
+
+def load_settings(**overrides: Any) -> Settings:
+    """Build settings from the environment and ``AISCP_ENV_FILE``; raise ConfigError on error."""
+    env_file = os.environ.get(ENV_FILE_VAR)
+    if env_file is not None and not os.path.isfile(env_file):
+        raise ConfigError(f"invalid configuration:\n  {ENV_FILE_VAR}: file does not exist")
+    try:
+        return Settings(_env_file=env_file, _env_file_encoding="utf-8", **overrides)
+    except ValidationError as err:
+        raise ConfigError(_format_validation_error(err)) from None
+    except SettingsError as err:
+        raise ConfigError(f"invalid configuration: {err}") from None
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Process-wide settings, loaded once."""
+    return load_settings()
