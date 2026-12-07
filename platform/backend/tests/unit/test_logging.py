@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 import structlog
 
-from aiscp.core.config import Settings, load_settings
+from aiscp.core.config import ConfigError, Settings, load_settings
 from aiscp.core.logging import FOREIGN_LOGGERS, configure_logging, get_logger
 from aiscp.core.redaction import REDACTED, redact_event
 
@@ -151,6 +151,15 @@ def test_log_level_is_applied(
 
     records = _json_lines(capsys.readouterr().err)
     assert [r["event"] for r in records] == ["shown"]
+
+
+def test_invalid_log_level_fails_fast_naming_the_setting(
+    valid_env: dict[str, str], clean_env: pytest.MonkeyPatch
+) -> None:
+    clean_env.setenv("AISCP_LOG_LEVEL", "LOUD")
+    with pytest.raises(ConfigError, match="AISCP_LOG_LEVEL") as info:
+        configure_logging(load_settings())
+    assert "LOUD" not in str(info.value)
 
 
 def test_console_renderer_is_used_when_json_disabled_and_still_redacts(
