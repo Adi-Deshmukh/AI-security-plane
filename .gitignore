@@ -1,0 +1,158 @@
+# OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+ ehthumbs.db
+Icon?
+._*
+
+# Editor and IDE files
+.vscode/
+.idea/
+*.iml
+*.sublime-workspace
+*.code-workspace
+*.swp
+*.swo
+*~
+
+# Logs and runtime files
+*.log
+logs/
+log/
+*.pid
+*.seed
+*.pid.lock
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Temporary files and caches
+*.tmp
+*.temp
+*.bak
+*.cache
+.cache/
+tmp/
+temp/
+
+# Build and coverage output
+build/
+dist/
+out/
+coverage/
+.nyc_output/
+
+# Node.js
+node_modules/
+.npm/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+.venv/
+env/
+.env/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+htmlcov/
+*.egg-info/
+*.whl
+
+# Java and build tools
+*.class
+*.jar
+*.war
+*.ear
+target/
+.gradle/
+build/
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Go
+vendor/
+*.test
+
+# Rust
+target/
+
+# Ruby
+vendor/bundle/
+.bundle/
+coverage/
+
+# PHP / Composer
+vendor/
+.phpunit.cache/
+
+# Databases and local data
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# Archives and generated binaries
+*.zip
+*.tar
+*.gz
+*.7z
+*.exe
+*.dll
+*.so
+*.dylib
+*.bin
+
+# Infrastructure and local tool state
+.terraform/
+*.tfstate
+*.tfstate.*
+.serverless/
+. webpack/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local configuration overrides
+*.local
+*.override
+
+/reference/
+/.env
+.env.*
+!.env.example
+__pycache__/
+.venv/
+node_modules/
+.next/
+dist/
