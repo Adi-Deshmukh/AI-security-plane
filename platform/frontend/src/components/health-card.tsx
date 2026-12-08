@@ -80,7 +80,9 @@ export function HealthCard() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-base leading-6 font-semibold">System health</CardTitle>
+        <CardTitle>
+          <h2 className="text-base leading-6 font-semibold">System health</h2>
+        </CardTitle>
         <Tooltip>
           <TooltipTrigger
             render={
