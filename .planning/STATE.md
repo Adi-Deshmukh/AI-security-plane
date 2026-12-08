@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-12-08T07:32:38.660Z"
+stopped_at: Completed 01-09-PLAN.md
+last_updated: "2026-12-08T08:14:27.317Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 10
-  completed_plans: 8
-  percent: 80
+  completed_plans: 9
+  percent: 90
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 8 of 10 in current phase (01-01..01-08 complete; next 01-09, then 01-10)
-Status: Executing
+Plan: 10 of 10 in current phase (01-01..01-09 complete; next 01-10)
+Status: Ready to execute
 Last activity: 2026-12-08
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [████████░░] 80%
 | Phase 01 P06 | 35min | 2 tasks | 8 files |
 | Phase 01 P05 | 17min | 3 tasks | 20 files |
 | Phase 01 P07 | 25min | 2 tasks | 8 files |
+| Phase 01 P09 | 45min | 2 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,8 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-08: Tailwind via @tailwindcss/turbopack (Tailwind Labs, create-next-app default) instead of @tailwindcss/postcss; verified on npm (same maintainers/repo)
 - [Phase 1]: 01-08: shadcn-added `cn`/`shadcn` packages removed; utils use clsx+tailwind-merge and shadcn/tailwind.css is vendored. `npx shadcn add` re-adds `cn` — uninstall after each add
 - [Phase 1]: 01-08: $typescript override keeps TS 6.0.3 despite openapi-typescript peer ^5; real-browser login via /api rewrite still unverified (plan 10 E2E)
+- [Phase 1]: 01-09: secret inputs are uncontrolled and read-and-cleared on submit; mutation variables carry a one-shot secret wrapper (gcTime 0) so no value stays in the TanStack cache
+- [Phase 1]: 01-09: AI card is one form ("Save AI settings") sending the optional key in PUT /settings/ai-provider; GitHub card uses Save/Replace token; dashboard AI row Configured only with provider + decryptable key
 
 ### Pending Todos
 
@@ -113,6 +116,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T07:32:38.653Z
-Stopped at: Completed 01-08-PLAN.md
+Last session: 2026-12-08T08:14:27.310Z
+Stopped at: Completed 01-09-PLAN.md
 Resume file: None
