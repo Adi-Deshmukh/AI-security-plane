@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-12-08T08:14:27.317Z"
+status: awaiting-operator-verification
+stopped_at: 01-10 Task 3 checkpoint (operator walkthrough); Tasks 1-2 committed
+last_updated: "2026-12-08T12:00:00.000Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 5
@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 10 of 10 in current phase (01-01..01-09 complete; next 01-10)
-Status: Ready to execute
+Plan: 10 of 10 in current phase (01-01..01-09 complete; 01-10 Tasks 1-2 done, Task 3 awaiting operator verification)
+Status: Awaiting operator verification (01-10 Task 3 walkthrough; see 01-10-SUMMARY.md)
 Last activity: 2026-12-08
 
 Progress: [█████████░] 90%
@@ -60,6 +60,7 @@ Progress: [█████████░] 90%
 | Phase 01 P05 | 17min | 3 tasks | 20 files |
 | Phase 01 P07 | 25min | 2 tasks | 8 files |
 | Phase 01 P09 | 45min | 2 tasks | 20 files |
+| Phase 01 P10 | ~75min | 2 of 3 tasks (Task 3 pending operator) | 29 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-08: shadcn-added `cn`/`shadcn` packages removed; utils use clsx+tailwind-merge and shadcn/tailwind.css is vendored. `npx shadcn add` re-adds `cn` — uninstall after each add
 - [Phase 1]: 01-08: $typescript override keeps TS 6.0.3 despite openapi-typescript peer ^5; real-browser login via /api rewrite still unverified (plan 10 E2E)
 - [Phase 1]: 01-09: secret inputs are uncontrolled and read-and-cleared on submit; mutation variables carry a one-shot secret wrapper (gcTime 0) so no value stays in the TanStack cache
+- [Phase 1]: 01-10: create-admin --password-stdin (one stdin line, allow_abbrev=False); e2e DB URL only via aiscp.devtools.with_e2e_db (refuses non-_e2e, never printed)
+- [Phase 1]: 01-10: e2e.sh/.ps1 own the stack (refuse busy ports, kill process trees, fail if ports stay busy); E2E admin e2e-admin@aiscp.example (.local rejected)
+- [Phase 1]: 01-10: real-browser login via Next /api rewrite verified; aiscp_session cookie HttpOnly+Lax works on http://localhost; SET-05 DOM/response/storage canary passes
 - [Phase 1]: 01-09: AI card is one form ("Save AI settings") sending the optional key in PUT /settings/ai-provider; GitHub card uses Save/Replace token; dashboard AI row Configured only with provider + decryptable key
 
 ### Pending Todos
@@ -104,7 +108,8 @@ None yet.
 ### Blockers/Concerns
 
 - Docker Desktop installation in progress (needed for Postgres in Phase 1 and sandbox in Phase 4)
-- Verify in Phase 1: ~~FastAPI 422 `input` echo of `SecretStr`~~ (verified by 01-07 canary test); `__Host-` cookie on http://localhost (Postgres 18 volume path verified in 01-01: `/var/lib/postgresql`, PGDATA `/var/lib/postgresql/18/docker`; migrations run against it in 01-03)
+- 01-10 Task 3 operator walkthrough pending: Phase 1 cannot be marked complete until the operator approves
+- Verify in Phase 1: ~~FastAPI 422 `input` echo of `SecretStr`~~ (verified by 01-07 canary test); ~~`__Host-` cookie on http://localhost~~ (not applicable: cookie is `aiscp_session`; HttpOnly+Lax verified in Chromium by 01-10 Playwright) (Postgres 18 volume path verified in 01-01: `/var/lib/postgresql`, PGDATA `/var/lib/postgresql/18/docker`; migrations run against it in 01-03)
 - Verify in Phase 2: SSE buffering through Next.js rewrites; Celery/billiard support for Python 3.14
 - Verify in Phase 4: Docker CLI timeout leaving containers running
 
@@ -116,6 +121,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T08:14:27.310Z
-Stopped at: Completed 01-09-PLAN.md
-Resume file: None
+Last session: 2026-12-08T12:00:00.000Z
+Stopped at: 01-10 Task 3 checkpoint (operator walkthrough of the running stack)
+Resume file: .planning/phases/01-application-foundation/01-10-SUMMARY.md

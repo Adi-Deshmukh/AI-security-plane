@@ -5,7 +5,7 @@ Root: `platform/backend/src/aiscp/`. Tests: `platform/backend/tests/`.
 
 ## Environment / gates
 - Git Bash: `source platform/scripts/dev-env.sh`; PowerShell: `. .\platform\scripts\dev-env.ps1`. Never read `~/.config/aiscp/backend.env`.
-- Gate: `bash platform/scripts/backend-gates.sh` (ruff check, ruff format --check, mypy --strict src tests, alembic upgrade+check, pytest). 458 tests after 01-07.
+- Gate: `bash platform/scripts/backend-gates.sh` (ruff check, ruff format --check, mypy --strict src tests, alembic upgrade+check, pytest). 483 tests after 01-10.
 - Python writes on Windows: use `newline="\n"` with `write_text`; ruff line length is 100.
 
 ## core/
@@ -32,7 +32,7 @@ Root: `platform/backend/src/aiscp/`. Tests: `platform/backend/tests/`.
 ## tests
 - `tests/api/conftest.py`: `make_settings(**overrides)` (in-memory canary Settings on aiscp_test), `api_settings`, `app` (get_db overridden with real commit/rollback semantics on `db_session`), `client` (Origin header set), `admin`, `logged_in_client` (CSRF header installed); helpers `override_db`, `make_client`, `login`. Tests may import these from `tests.api.conftest`.
 - `tests/api/test_canary_secret.py`: canary search over all GET routes, writes, 422s, logs (patch `sys.stderr` inside the test body, not a fixture), all text/json/bytea columns. Extend when adding routes that may touch secrets.
-- CLI: `aiscp check-config | create-admin --email | export-openapi --out PATH`.
+- CLI: `aiscp check-config | create-admin --email [--password-stdin] | export-openapi --out PATH`. `--password-stdin` reads one stdin line (terminator stripped only); create-admin has `allow_abbrev=False`. `aiscp.devtools.with_e2e_db -- cmd` runs cmd with the e2e DB URL injected (refuses non-`_e2e`; leading `python` = venv interpreter).
 - `tests/fixtures_db.py`: `db_session` (outer txn rolled back; commits become savepoints), `default_org_id`, `migrated_database`. Integration tests in `tests/integration/` auto-get the `db` marker. Wrap expected-failing SQL in `session.begin_nested()`; call `session.expire_all()` after raw SQL UPDATEs.
 - Advisory-lock keys: never reuse `TEST_DB_LOCK_KEY` or `ADMIN_BOOTSTRAP_LOCK_KEY`.
 
@@ -44,3 +44,5 @@ Root: `platform/backend/src/aiscp/`. Tests: `platform/backend/tests/`.
 - Test helpers: `src/test-utils.tsx`; settings fake API `src/components/settings/test-api.ts` (`fakeSettingsApi(overview, overrides)` -> `writes()`), fixtures `src/components/dashboard/fixtures.ts` (`overview()`, `CONFIGURED_OK`). Mock `sonner` `toast.success` via `vi.hoisted`.
 - Settings (01-09): `src/lib/api/settings.ts` hooks `useSettingsOverview` (key `["settings"]`), `usePutCredential(kind)`, `useRemoveCredential(kind)`, `useUpdateAIProvider`, `useUpdateScanning` (gcTime 0, invalidate on settled); secrets passed as `oneShotSecret(value)`; `saveErrorMessage`, `fieldErrorsFrom`/`fieldOnlyErrors`, `CREDENTIAL_COPY`.
 - Settings UI: `components/settings/` (`SettingsView`, `CredentialSection`, `AIProviderSection`, `ScanningSection`, `SecretField` + `takeSecretInput`, `form-bits`, `validation`, `options`, `CredentialStatusBadge`). Dashboard: `components/dashboard/` (`ConfigurationCard`, `RepositoriesEmpty`). Card titles are `<h2>` inside `CardTitle`.
+- E2E (01-10): `bash platform/scripts/e2e.sh` (or `e2e.ps1`) owns the whole stack on aiscp_e2e; admin `e2e-admin@aiscp.example` (`.local` is rejected by email validation). Playwright spec `frontend/e2e/auth-settings.spec.ts` needs `AISCP_E2E_EMAIL`/`AISCP_E2E_PASSWORD`; no `webServer` in `playwright.config.ts`. `scripts/smoke-proxy.mjs <base> <email>` (password via `AISCP_SMOKE_PASSWORD`).
+- Run scripts: `run-backend.sh|ps1` (migrate dev DB + uvicorn :8000), `run-frontend.sh|ps1` (`next dev` :3000). Session cookie is `aiscp_session` (not `__Host-`).

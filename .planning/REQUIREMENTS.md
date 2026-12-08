@@ -33,7 +33,7 @@
 - [x] **SET-02**: Operator can choose an AI provider, enter its API key, model name and (where applicable) base URL; the API key is encrypted at rest
 - [x] **SET-03**: Operator can configure basic scanning preferences (minimum severity, enabled scanner categories, excluded path globs, max file size)
 - [x] **SET-04**: Settings API never returns stored secret values — only metadata (configured yes/no, last updated); submitting an empty secret field leaves the stored secret unchanged; replacing and removing a secret are explicit actions
-- [ ] **SET-05**: Stored secrets never appear in API responses, logs, error messages or the browser DOM (verified by a canary-secret test)
+- [x] **SET-05**: Stored secrets never appear in API responses, logs, error messages or the browser DOM (verified by a canary-secret test)
 - [x] **SET-06**: If a stored secret can no longer be decrypted (key lost/rotated), the settings page shows a "re-enter required" state instead of failing
 - [x] **SET-07**: Credential create/replace/remove operations and logins are recorded in an append-only audit log
 
@@ -138,14 +138,14 @@
 | SET-02 | Phase 1 | Complete |
 | SET-03 | Phase 1 | Complete |
 | SET-04 | Phase 1 | Complete |
-| SET-05 | Phase 1 | Partial (API/errors/logs/DB verified in 01-07; browser DOM in 01-10 E2E) |
+| SET-05 | Phase 1 | Complete (API/errors/logs/DB canary 01-07; browser DOM, web storage and all response bodies canary via Playwright 01-10) |
 | SET-06 | Phase 1 | Complete |
 | SET-07 | Phase 1 | Complete |
-| UI-01 | Phase 1 | Pending |
+| UI-01 | Phase 1 | Pending operator walkthrough (automated Playwright E2E passed in 01-10) |
 | UI-02 | Phase 1 | Complete |
 | UI-03 | Phase 1 | Complete |
 | UI-04 | Phase 1 | Pending |
-| UI-05 | Phase 1 | Pending |
+| UI-05 | Phase 1 | Pending operator walkthrough (proxy smoke + Playwright passed in 01-10) |
 | REPO-01 | Phase 2 | Pending |
 | REPO-02 | Phase 2 | Pending |
 | REPO-03 | Phase 2 | Pending |
