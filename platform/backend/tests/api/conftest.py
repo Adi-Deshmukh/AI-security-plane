@@ -80,10 +80,21 @@ def api_settings(make_settings: SettingsFactory, migrated_database: str) -> Sett
 
 
 def override_db(app: FastAPI, session: Session) -> None:
-    """Route every ``get_db`` dependency to the rollback-scoped test session."""
+    """Route every ``get_db`` dependency to the rollback-scoped test session.
+
+    Mirrors ``get_db`` exactly: commit on success, roll back when the handler raises. With the
+    fixture's ``join_transaction_mode="create_savepoint"`` a commit releases a savepoint and a
+    rollback discards only work since the last commit, so tests can prove that a route
+    committed before raising (the outer test transaction still rolls everything back).
+    """
 
     def _get_test_db() -> Iterator[Session]:
-        yield session
+        try:
+            yield session
+            session.commit()
+        except BaseException:
+            session.rollback()
+            raise
 
     app.dependency_overrides[get_db] = _get_test_db
 

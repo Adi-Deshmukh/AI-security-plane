@@ -24,14 +24,9 @@ PUBLIC: frozenset[tuple[str, str]] = frozenset(
     }
 )
 # Public routes that must already be mounted (extended as routers land).
-MOUNTED_PUBLIC: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("GET", "/api/v1/health/live"),
-        ("GET", "/api/v1/health/ready"),
-    }
-)
+MOUNTED_PUBLIC: frozenset[tuple[str, str]] = PUBLIC
 # Lower bound on protected endpoints actually exercised (raised as protected routers land).
-MIN_PROTECTED_ENDPOINTS = 0
+MIN_PROTECTED_ENDPOINTS = 3  # auth: logout, me, csrf
 DOCS_PATHS = frozenset({"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"})
 _PARAM = re.compile(r"\{([^}:]+)(?::[^}]*)?\}")
 
