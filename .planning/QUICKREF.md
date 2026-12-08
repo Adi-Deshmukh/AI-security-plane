@@ -5,13 +5,13 @@ Root: `platform/backend/src/aiscp/`. Tests: `platform/backend/tests/`.
 
 ## Environment / gates
 - Git Bash: `source platform/scripts/dev-env.sh`; PowerShell: `. .\platform\scripts\dev-env.ps1`. Never read `~/.config/aiscp/backend.env`.
-- Gate: `bash platform/scripts/backend-gates.sh` (ruff check, ruff format --check, mypy --strict src tests, alembic upgrade+check, pytest). 421 tests after 01-05.
+- Gate: `bash platform/scripts/backend-gates.sh` (ruff check, ruff format --check, mypy --strict src tests, alembic upgrade+check, pytest). 458 tests after 01-07.
 - Python writes on Windows: use `newline="\n"` with `write_text`; ruff line length is 100.
 
 ## core/
 - `config.py`: `Settings` (pydantic-settings, `AISCP_*`, `extra=forbid`); fields incl. `env`, `database_url: SecretStr`, `encryption_keys: SecretStr`, `active_key_id`, `session_secret`, lockout/session minutes. `Settings.key_ring() -> KeyRing(keys: Mapping[str, bytes], active_key_id)` (cached, repr ids only). `ConfigError`, `parse_key_ring`, `get_settings()`.
 - Test Settings: `Settings(_env_file=None, env="test", database_url="postgresql+psycopg://u:pw@127.0.0.1:5432/unused", encryption_keys=f"k1:{b64(32 random bytes)}", active_key_id="k1", session_secret=<b64 32>)` (add `# type: ignore[arg-type]` on SecretStr args).
-- `errors.py`: `AppError(detail=None, *, headers=None)` -> `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409, `TooManyRequestsError` 429. RFC 9457 problems via `install_exception_handlers(app)`; 422 body has only `loc`+`msg` (never input).
+- `errors.py`: `AppError(detail=None, *, headers=None, extra=None)` (`extra` = non-secret problem members, cannot override standard keys) -> `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409, `TooManyRequestsError` 429. RFC 9457 via `install_exception_handlers(app)`; 422 body has only `loc`+`msg` (never input; `extra_forbidden` loc drops the client key). psycopg `UniqueViolation` IntegrityError -> 409 problem (lost first-write race); other IntegrityErrors -> 500.
 - `db.py`: `create_db_engine(url)`, `get_engine(settings)`, `SessionFactory`, `session_scope(settings)`, `get_db()` dependency. `base.py`: `Base`, `uuid_pk` (uuid7 default), `CreatedAtMixin`, `TimestampMixin` (updated_at onupdate now()), `sql_in_list`.
 - `logging.py`: `configure_logging(settings)`, `get_logger(name)`; structlog JSON + redaction. `scope.py`: `Scope(organization_id, user_id)` frozen; `DEFAULT_ORGANIZATION_ID`.
 - `crypto.py` (01-06): `SecretBox(key_ring).encrypt(str, aad) -> Sealed(key_id, nonce, ciphertext)`, `.decrypt(sealed, aad) -> str`; `build_aad(org_id, kind, row_id)`; `UndecryptableError` (fixed message).
@@ -27,9 +27,11 @@ Root: `platform/backend/src/aiscp/`. Tests: `platform/backend/tests/`.
 - `identity/service.py`: `AuthService(session, settings, clock=)` -> `authenticate(email, pw) -> LoginSuccess|LoginFailed|LoginLocked`, `create_session(user) -> IssuedSession`, `resolve_session(token) -> ResolvedSession|None`, `logout(token)`. `AdminBootstrapService(session).create_admin(email, pw) -> User`. Services flush, never commit.
 - `settings/models.py`: `Credential`(organization_id, kind, key_id, nonce, ciphertext, updated_by), `AIProviderConfig`(provider, model, base_url), `ScanningPreferences`(min_severity, enabled_categories JSONB, excluded_globs JSONB, max_file_size_kb). Constraint names in 01-03-SUMMARY.
 - `settings/service.py` (01-06): `CredentialService(session, settings)`: `put(scope, kind, SecretStr, request_id=None) -> CredentialMetadata`, `remove(scope, kind, request_id=None)`, `metadata(scope, kind)`, `reveal_for_internal_use(scope, kind) -> SecretStr`. `AIProviderService.get/update -> AIProviderUpdateResult(config, key_status)`, `ScanningPreferencesService.get/update`, `SettingsOverviewService.get`, `CredentialWriteError`. Schemas in `settings/schemas.py`.
+- `settings/router.py` (01-07): protected `/settings`: `GET ''` -> `SettingsOverview`; `GET|PUT|DELETE /credentials/{kind}` (`CredentialKind` path, 204/404 on delete); `PUT /ai-provider` -> overview (key failure: commits config, 400 `config_saved=true`); `GET|PUT /scanning`. `MIN_PROTECTED_ENDPOINTS = 10`.
 
 ## tests
 - `tests/api/conftest.py`: `make_settings(**overrides)` (in-memory canary Settings on aiscp_test), `api_settings`, `app` (get_db overridden with real commit/rollback semantics on `db_session`), `client` (Origin header set), `admin`, `logged_in_client` (CSRF header installed); helpers `override_db`, `make_client`, `login`. Tests may import these from `tests.api.conftest`.
+- `tests/api/test_canary_secret.py`: canary search over all GET routes, writes, 422s, logs (patch `sys.stderr` inside the test body, not a fixture), all text/json/bytea columns. Extend when adding routes that may touch secrets.
 - CLI: `aiscp check-config | create-admin --email | export-openapi --out PATH`.
 - `tests/fixtures_db.py`: `db_session` (outer txn rolled back; commits become savepoints), `default_org_id`, `migrated_database`. Integration tests in `tests/integration/` auto-get the `db` marker. Wrap expected-failing SQL in `session.begin_nested()`; call `session.expire_all()` after raw SQL UPDATEs.
 - Advisory-lock keys: never reuse `TEST_DB_LOCK_KEY` or `ADMIN_BOOTSTRAP_LOCK_KEY`.
