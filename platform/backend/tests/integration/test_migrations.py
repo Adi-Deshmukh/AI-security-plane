@@ -291,7 +291,7 @@ def test_0003_resets_role_derived_can_write_to_unknown(
                 )
         run_alembic(migrated_database, "upgrade", "head")
         with raw_engine.begin() as conn:
-            values = dict(
+            values: dict[uuid.UUID, bool | None] = dict(
                 conn.execute(
                     text("SELECT id, can_write FROM repositories WHERE id IN (:a, :b)"),
                     {"a": ids[True], "b": ids[False]},

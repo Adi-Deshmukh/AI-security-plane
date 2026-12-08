@@ -66,7 +66,9 @@ class RemoteRepository:
     default_branch: str
     is_private: bool
     can_read: bool
-    can_write: bool
+    # None = the token's write capability is unknown (fine-grained PAT / GitHub App token);
+    # it is verified only when a write is actually attempted (Phase 5).
+    can_write: bool | None
 
 
 class SourceControlProvider(Protocol):

@@ -34,6 +34,7 @@ class ConnectionStatus(StrEnum):
     ACCESS_DENIED = "access_denied"
     NOT_FOUND = "not_found"
     TOKEN_MISSING = "token_missing"  # noqa: S105
+    TOKEN_INVALID = "token_invalid"  # noqa: S105  (GitHub rejected the token: invalid/expired)
     ERROR = "error"
 
 
@@ -80,7 +81,8 @@ class Repository(TimestampMixin, Base):
     is_private: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     connection_status: Mapped[str] = mapped_column(Text, nullable=False)
     can_read: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
-    can_write: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # NULL = unknown: the token's write capability cannot be read from GitHub (WR-01).
+    can_write: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     last_commit_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_commit_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_commit_author: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -97,7 +97,36 @@ def _sanitize_commit_message(raw: object) -> str:
     return cleaned
 
 
-def _parse_repository(item: Mapping[str, Any]) -> RemoteRepository:
+def _token_can_write(
+    *,
+    role_can_write: bool,
+    is_private: bool,
+    token_kind: TokenKind,
+    scopes_header: str | None,
+) -> bool | None:
+    """Combine the user's repository role with what the token itself is allowed to do (WR-01).
+
+    GitHub's ``permissions`` object describes the authenticated *user's* role, not the token.
+    Only classic PATs (and OAuth tokens) report their capability, through ``X-OAuth-Scopes``.
+    For fine-grained PATs and GitHub App tokens the per-repository token permissions are not
+    exposed without attempting a write, so the capability is unknown (``None``), never ``True``.
+    """
+    if not role_can_write:
+        return False
+    if token_kind not in ("classic", "oauth") or scopes_header is None:
+        return None
+    scopes = set(_parse_scopes_header(scopes_header))
+    if "repo" in scopes:
+        return True
+    return "public_repo" in scopes and not is_private
+
+
+def _parse_repository(
+    item: Mapping[str, Any],
+    *,
+    token_kind: TokenKind,
+    scopes_header: str | None,
+) -> RemoteRepository:
     repo_id = item.get("id")
     owner_obj = item.get("owner")
     owner = owner_obj.get("login") if isinstance(owner_obj, Mapping) else None
@@ -128,18 +157,25 @@ def _parse_repository(item: Mapping[str, Any]) -> RemoteRepository:
             "GitHub returned a repository URL that failed validation."
         ) from exc
 
+    is_private = bool(item.get("private", False))
     permissions = item.get("permissions")
     if isinstance(permissions, Mapping):
         can_read = bool(permissions.get("pull", False))
-        can_write = bool(
+        role_can_write = bool(
             permissions.get("push", False)
             or permissions.get("maintain", False)
             or permissions.get("admin", False)
         )
     else:
         # Public repositories without explicit permissions metadata are readable if visible.
-        can_read = not bool(item.get("private", False))
-        can_write = False
+        can_read = not is_private
+        role_can_write = False
+    can_write = _token_can_write(
+        role_can_write=role_can_write,
+        is_private=is_private,
+        token_kind=token_kind,
+        scopes_header=scopes_header,
+    )
 
     return RemoteRepository(
         provider="github",
@@ -150,7 +186,7 @@ def _parse_repository(item: Mapping[str, Any]) -> RemoteRepository:
         clone_url=clone_url,
         html_url=html_url,
         default_branch=str(default_branch),
-        is_private=bool(item.get("private", False)),
+        is_private=is_private,
         can_read=can_read,
         can_write=can_write,
     )
@@ -289,6 +325,7 @@ class GitHubClient:
         self, token: SecretStr, *, query: str | None = None, max_pages: int = 5
     ) -> list[RemoteRepository]:
         repos: list[RemoteRepository] = []
+        token_kind = _classify_token(token)
         with self._client() as client:
             for page in range(1, max_pages + 1):
                 response = self._request(
@@ -315,9 +352,14 @@ class GitHubClient:
                     raise ProviderUnavailableError(
                         "GitHub API returned an unexpected repository list format."
                     )
+                scopes_header = response.headers.get("x-oauth-scopes")
                 for item in payload:
                     if isinstance(item, Mapping):
-                        repos.append(_parse_repository(item))
+                        repos.append(
+                            _parse_repository(
+                                item, token_kind=token_kind, scopes_header=scopes_header
+                            )
+                        )
                 if len(payload) < _PER_PAGE:
                     break
 
@@ -342,7 +384,11 @@ class GitHubClient:
                 ) from None
             if not isinstance(payload, Mapping):
                 raise ProviderUnavailableError("GitHub returned an unexpected repository payload.")
-            return _parse_repository(payload)
+            return _parse_repository(
+                payload,
+                token_kind=_classify_token(token),
+                scopes_header=response.headers.get("x-oauth-scopes"),
+            )
 
     def get_repository_by_name(self, token: SecretStr, owner: str, name: str) -> RemoteRepository:
         with self._client() as client:
@@ -356,7 +402,11 @@ class GitHubClient:
                 ) from None
             if not isinstance(payload, Mapping):
                 raise ProviderUnavailableError("GitHub returned an unexpected repository payload.")
-            return _parse_repository(payload)
+            return _parse_repository(
+                payload,
+                token_kind=_classify_token(token),
+                scopes_header=response.headers.get("x-oauth-scopes"),
+            )
 
     def get_latest_commit(
         self, token: SecretStr, owner: str, name: str, branch: str

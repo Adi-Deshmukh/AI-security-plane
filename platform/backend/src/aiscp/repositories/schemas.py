@@ -14,7 +14,9 @@ from aiscp.providers.github.validation import (
 )
 
 ProviderName = Literal["github"]
-ConnectionStatusName = Literal["connected", "access_denied", "not_found", "token_missing", "error"]
+ConnectionStatusName = Literal[
+    "connected", "access_denied", "not_found", "token_missing", "token_invalid", "error"
+]
 ScanStatusName = Literal["not_scanned"]
 TokenTypeName = Literal["classic", "fine_grained", "oauth", "unknown"]
 TokenStatusName = Literal["valid", "invalid", "not_configured", "undecryptable", "unreachable"]
@@ -43,7 +45,12 @@ class GitHubRepositoryCandidateOut(BaseModel):
     default_branch: str
     is_private: bool
     can_read: bool
-    can_write: bool
+    can_write: bool | None = Field(
+        description=(
+            "Whether the token can write to the repository. null = unknown (fine-grained PATs "
+            "do not expose per-repository token permissions); verified when a write is attempted."
+        )
+    )
     already_added: bool
 
 
@@ -118,7 +125,12 @@ class RepositoryOut(BaseModel):
     is_private: bool
     connection_status: ConnectionStatusName
     can_read: bool
-    can_write: bool
+    can_write: bool | None = Field(
+        description=(
+            "Whether the token can write to the repository. null = unknown (fine-grained PATs "
+            "do not expose per-repository token permissions); verified when a write is attempted."
+        )
+    )
     last_commit: RepositoryCommitOut | None = None
     last_scan_status: ScanStatusName
     last_scanned_at: datetime | None = None
