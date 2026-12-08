@@ -77,6 +77,10 @@ export interface FakeRepoApiOptions {
   candidates?: GitHubRepositoryCandidateOut[];
   validationResult?: GitHubTokenValidationOut;
   availableErrorStatus?: number;
+  /** Fields the fake sync endpoint records (e.g. a downgraded connection_status). */
+  syncResult?: Partial<RepositoryOut>;
+  /** Makes the fake sync endpoint answer with this problem instead. */
+  syncError?: { status: number; detail: string };
 }
 
 export function fakeRepositoriesApi(options: FakeRepoApiOptions = {}) {
@@ -183,10 +187,14 @@ export function fakeRepositoriesApi(options: FakeRepoApiOptions = {}) {
       const id = syncMatch[1];
       const existing = repos.find((r) => r.id === id);
       if (!existing) return problemResponse(404, { detail: "Repository not found." });
+      if (options.syncError) {
+        return problemResponse(options.syncError.status, { detail: options.syncError.detail });
+      }
       const updated = {
         ...existing,
         default_branch: "trunk",
         last_synced_at: "2026-12-08T12:30:00Z",
+        ...options.syncResult,
       };
       repos = repos.map((r) => (r.id === id ? updated : r));
       return jsonResponse(updated);
