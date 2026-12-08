@@ -41,6 +41,11 @@ export function AIProviderSection({ data }: { data: SettingsOverview }) {
   const [formError, setFormError] = useState<{ message: string; requestId: string | null } | null>(null);
   const compatible = provider === "openai_compatible";
   const placeholder = PROVIDERS.find((p) => p.value === provider)?.placeholder;
+  const destination = compatible ? baseUrl.trim() : null;
+  // The backend drops the stored key when the destination changes without a new key (BE-WR-03).
+  const destinationChanged =
+    config !== null && (provider !== config.provider || destination !== (config.base_url ?? null));
+  const keyAtRisk = data.ai_api_key.configured && destinationChanged;
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -57,12 +62,19 @@ export function AIProviderSection({ data }: { data: SettingsOverview }) {
       {
         provider,
         model: model.trim(),
-        base_url: compatible ? baseUrl.trim() : null,
+        base_url: destination,
         api_key: sendingKey ? oneShotSecret(key) : null,
       },
       {
-        onSuccess: () => {
-          const keyPart = replacingKey ? " AI API key replaced." : sendingKey ? " AI API key saved." : "";
+        onSuccess: (saved) => {
+          const keyRemoved = !sendingKey && data.ai_api_key.configured && !saved.ai_api_key.configured;
+          const keyPart = replacingKey
+            ? " AI API key replaced."
+            : sendingKey
+              ? " AI API key saved."
+              : keyRemoved
+                ? " AI API key removed because the provider or base URL changed."
+                : "";
           toast.success(`AI settings saved.${keyPart}`);
         },
         onError: (error) => {
@@ -148,6 +160,11 @@ export function AIProviderSection({ data }: { data: SettingsOverview }) {
         autoComplete="new-password"
         error={errors.api_key}
       />
+      {keyAtRisk ? (
+        <FieldHelp id="ai-api-key-destination-help">
+          Changing the provider or base URL removes the stored API key unless you enter it again.
+        </FieldHelp>
+      ) : null}
     </SettingsCard>
   );
 }

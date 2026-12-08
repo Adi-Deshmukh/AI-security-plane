@@ -17,6 +17,8 @@ export function validateBaseUrl(raw: string): string | null {
   } catch {
     return message;
   }
+  // BE-WR-04: a key-in-URL would be stored and shown in plaintext; the backend rejects it too.
+  if (value.includes("?")) return "Remove the query string. Put API keys in the API key field.";
   if (url.username || url.password || url.hash || !url.hostname) return message;
   if (url.protocol === "https:") return null;
   if (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)) return null;

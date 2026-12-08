@@ -50,7 +50,8 @@ _log = structlog.get_logger(__name__)
 
 _CREDENTIAL_KINDS: Final = frozenset(get_args(CredentialKind))
 
-KeyStatus = Literal["unchanged", "saved", "failed"]
+KeyStatus = Literal["unchanged", "saved", "failed", "removed"]
+AI_DESTINATION_CHANGED: Final = "ai_destination_changed"
 
 
 class CredentialWriteError(Exception):
@@ -164,8 +165,15 @@ class CredentialService:
             kind=kind, configured=True, status="ok", updated_at=row.updated_at
         )
 
-    def remove(self, scope: Scope, kind: CredentialKind, request_id: str | None = None) -> None:
-        """Delete a stored secret.
+    def remove(
+        self,
+        scope: Scope,
+        kind: CredentialKind,
+        request_id: str | None = None,
+        *,
+        reason: str | None = None,
+    ) -> None:
+        """Delete a stored secret. ``reason`` (non-secret) is recorded in the audit event.
 
         Raises:
             NotFoundError: no secret of this kind is configured for the organization.
@@ -175,12 +183,15 @@ class CredentialService:
         if row is None:
             raise NotFoundError("Credential is not configured.")
         self._repository.delete(row)
+        metadata: dict[str, str] = {"kind": kind}
+        if reason is not None:
+            metadata["reason"] = reason
         self._audit.record(
             organization_id=scope,
             action=AuditAction.CREDENTIAL_REMOVED,
             target_type="credential",
             target_id=kind,
-            metadata={"kind": kind},
+            metadata=metadata,
             request_id=request_id,
         )
         self._session.flush()
@@ -230,6 +241,11 @@ class AIProviderService:
         This is the only write path for the AI key alongside config changes: a key failure rolls
         back the key row and its audit event only, and is reported as ``key_status="failed"``.
 
+        The stored key is bound to its destination (review BE-WR-03): when ``provider`` or
+        ``base_url`` changes (or no config existed yet, so the key was never bound) and the request
+        carries no new key, the stored key is deleted and audited (``key_status="removed"``).
+        Otherwise a hijacked session could re-point the key at an attacker host without knowing it.
+
         Raises:
             BadRequestError: openai_compatible without a base_url.
         """
@@ -237,6 +253,10 @@ class AIProviderService:
             raise BadRequestError("base_url is required for openai_compatible providers.")
 
         row = self._repository.get(scope.organization_id, for_update=True)
+        destination_changed = (
+            row is None or row.provider != data.provider or row.base_url != data.base_url
+        )
+        sending_key = data.api_key is not None and bool(data.api_key.get_secret_value().strip())
         if row is None:
             row = AIProviderConfig(
                 organization_id=scope.organization_id,
@@ -269,7 +289,15 @@ class AIProviderService:
         config = AIProviderConfigOut.model_validate(row)
 
         key_status: KeyStatus = "unchanged"
-        if data.api_key is not None and data.api_key.get_secret_value().strip():
+        if not sending_key and destination_changed:
+            try:
+                CredentialService(self._session, self._settings).remove(
+                    scope, "ai_api_key", request_id=request_id, reason=AI_DESTINATION_CHANGED
+                )
+                key_status = "removed"
+            except NotFoundError:
+                pass  # no stored key: nothing is bound to the old destination
+        elif data.api_key is not None and sending_key:
             try:
                 with self._session.begin_nested():
                     CredentialService(self._session, self._settings).put(

@@ -5,6 +5,8 @@ a secret: credentials are described only by ``configured``, ``status`` and ``upd
 Validation messages never include submitted secret values.
 """
 
+import ipaddress
+import re
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
@@ -20,6 +22,7 @@ from pydantic import (
     model_validator,
 )
 
+from aiscp.core.redaction import redact_text
 from aiscp.settings.models import MAX_FILE_SIZE_KB_MAX, MAX_FILE_SIZE_KB_MIN
 
 CredentialKind = Literal["github_pat", "ai_api_key"]
@@ -62,8 +65,42 @@ def _strip_secret(value: SecretStr) -> SecretStr:
     return SecretStr(stripped)
 
 
+_NUMERIC_LABEL = re.compile(r"^(?:0x[0-9a-f]*|[0-9]+)$")
+
+
+def _check_base_url_host(host: str) -> None:
+    """Reject IP-literal hosts outside loopback/global unicast, and obfuscated numeric hosts.
+
+    This only inspects the literal host. A hostname that *resolves* to a private, link-local or
+    metadata address is not caught here: TODO(outbound AI client) re-check every resolved address
+    (and every redirect) at connect time before the decrypted key is sent (review BE-WR-03).
+    """
+    literal = host.removesuffix(".")
+    try:
+        ip = ipaddress.ip_address(literal)
+    except ValueError:
+        # "2852039166", "0xa9.0xfe.0xa9.0xfe", "0251.0376.0251.0376", "169.254.43518": resolvers
+        # treat these as IPv4 addresses, so they would bypass the literal check above.
+        if all(_NUMERIC_LABEL.match(label) for label in literal.split(".")):
+            raise ValueError("must use a hostname or a canonical IP address") from None
+        return
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback:
+        return
+    if not ip.is_global or ip.is_multicast:
+        raise ValueError(
+            "must not point at a private, link-local, metadata or otherwise non-public address"
+        )
+
+
 def validate_base_url(url: str) -> str:
-    """https to any host, or http to a loopback host only; no userinfo, fragment or whitespace."""
+    """https to a public or loopback host, or http to a loopback host only.
+
+    Rejected: userinfo, query strings (a key-in-URL would be stored and echoed in plaintext,
+    review BE-WR-04), fragments, whitespace, and IP-literal hosts in private, link-local
+    (incl. 169.254.169.254 metadata), shared, unspecified or multicast ranges (BE-WR-03).
+    """
     if len(url) > MAX_BASE_URL_LENGTH:
         raise ValueError(f"must be at most {MAX_BASE_URL_LENGTH} characters")
     if any(ch.isspace() or not ch.isprintable() for ch in url):
@@ -81,6 +118,11 @@ def validate_base_url(url: str) -> str:
         raise ValueError("must not contain credentials")
     if parts.fragment or url.endswith("#"):
         raise ValueError("must not contain a fragment")
+    if parts.query or "?" in url:
+        raise ValueError("must not contain a query string; put API keys in the api_key field")
+    if redact_text(url) != url:
+        raise ValueError("must not contain credentials")
+    _check_base_url_host(host)
     if scheme == "http" and host not in LOOPBACK_HOSTS:
         raise ValueError("http is only allowed for localhost, 127.0.0.1 or ::1; use https")
     return url
