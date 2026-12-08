@@ -95,6 +95,12 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
               <ScanStatusBadge status={repo.last_scan_status} />
               <PermissionBadges canRead={repo.can_read} canWrite={repo.can_write} />
             </div>
+            {repo.can_write === null ? (
+              <p className="text-sm text-muted-foreground">
+                Write access: unknown. GitHub does not report a fine-grained token&apos;s repository
+                permissions; it is verified when a PR is opened (Phase 5).
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

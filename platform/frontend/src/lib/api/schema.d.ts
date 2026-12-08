@@ -53,6 +53,9 @@ export interface paths {
         /**
          * Logout
          * @description Delete the server-side session and clear the cookie.
+         *
+         *     With a dead session ``require_session`` answers 401 and clears the cookie itself, so logout
+         *     never leaves a stale cookie behind (review FE-CR-01).
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
@@ -386,8 +389,11 @@ export interface components {
             already_added: boolean;
             /** Can Read */
             can_read: boolean;
-            /** Can Write */
-            can_write: boolean;
+            /**
+             * Can Write
+             * @description Whether the token can write to the repository. null = unknown (fine-grained PATs do not expose per-repository token permissions); verified when a write is attempted.
+             */
+            can_write: boolean | null;
             /** Clone Url */
             clone_url: string;
             /** Default Branch */
@@ -525,15 +531,18 @@ export interface components {
         RepositoryOut: {
             /** Can Read */
             can_read: boolean;
-            /** Can Write */
-            can_write: boolean;
+            /**
+             * Can Write
+             * @description Whether the token can write to the repository. null = unknown (fine-grained PATs do not expose per-repository token permissions); verified when a write is attempted.
+             */
+            can_write: boolean | null;
             /** Clone Url */
             clone_url: string;
             /**
              * Connection Status
              * @enum {string}
              */
-            connection_status: "connected" | "access_denied" | "not_found" | "token_missing" | "error";
+            connection_status: "connected" | "access_denied" | "not_found" | "token_missing" | "token_invalid" | "error";
             /**
              * Created At
              * Format: date-time

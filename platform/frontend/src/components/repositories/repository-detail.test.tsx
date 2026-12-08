@@ -45,4 +45,15 @@ describe("RepositoryDetailView", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove repository" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/repositories"));
   });
+
+  it("explains an unknown token write capability instead of claiming write access (WR-01)", async () => {
+    const repo = sampleRepo({ can_write: null });
+    fakeRepositoriesApi({ initialRepos: [repo] });
+    renderWithClient(<RepositoryDetailView repositoryId={repo.id} />);
+
+    await screen.findByRole("heading", { level: 1, name: "acme/payments-api" });
+    expect(screen.getByText("Write: unknown")).toBeInTheDocument();
+    expect(screen.getByText(/verified when a PR is opened \(Phase 5\)/)).toBeInTheDocument();
+    expect(screen.queryByText("Write (PR)")).not.toBeInTheDocument();
+  });
 });

@@ -12,6 +12,8 @@ export function ConnectionStatusBadge({ status }: { status: ConnectionStatusName
       return <StatusBadge tone="warning">Access denied</StatusBadge>;
     case "token_missing":
       return <StatusBadge tone="warning">Token missing</StatusBadge>;
+    case "token_invalid":
+      return <StatusBadge tone="error">Token rejected</StatusBadge>;
     case "not_found":
       return <StatusBadge tone="error">Not found</StatusBadge>;
     case "error":
@@ -44,15 +46,33 @@ export function VisibilityBadge({ isPrivate }: { isPrivate: boolean }) {
   );
 }
 
-export function PermissionBadges({ canRead, canWrite }: { canRead: boolean; canWrite: boolean }) {
+const WRITE_UNKNOWN_HINT = "Write access: unknown — verified when a PR is opened (Phase 5).";
+
+/**
+ * `canWrite` is the token's capability, not the user's role (WR-01). `null` means GitHub does
+ * not expose it (fine-grained PAT / GitHub App token): shown as unknown, never as write access.
+ */
+export function PermissionBadges({
+  canRead,
+  canWrite,
+}: {
+  canRead: boolean;
+  canWrite: boolean | null;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Badge variant="outline" className="font-normal">
         {canRead ? "Read" : "No read"}
       </Badge>
-      <Badge variant="outline" className="font-normal">
-        {canWrite ? "Write (PR)" : "Read-only"}
-      </Badge>
+      {canWrite === null ? (
+        <Badge variant="outline" className="font-normal" title={WRITE_UNKNOWN_HINT}>
+          Write: unknown
+        </Badge>
+      ) : (
+        <Badge variant="outline" className="font-normal">
+          {canWrite ? "Write (PR)" : "Read-only"}
+        </Badge>
+      )}
     </div>
   );
 }

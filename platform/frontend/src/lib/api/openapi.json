@@ -211,8 +211,16 @@
             "type": "boolean"
           },
           "can_write": {
-            "title": "Can Write",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the token can write to the repository. null = unknown (fine-grained PATs do not expose per-repository token permissions); verified when a write is attempted.",
+            "title": "Can Write"
           },
           "clone_url": {
             "title": "Clone Url",
@@ -604,8 +612,16 @@
             "type": "boolean"
           },
           "can_write": {
-            "title": "Can Write",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the token can write to the repository. null = unknown (fine-grained PATs do not expose per-repository token permissions); verified when a write is attempted.",
+            "title": "Can Write"
           },
           "clone_url": {
             "title": "Clone Url",
@@ -617,6 +633,7 @@
               "access_denied",
               "not_found",
               "token_missing",
+              "token_invalid",
               "error"
             ],
             "title": "Connection Status",
@@ -1014,7 +1031,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "description": "Delete the server-side session and clear the cookie.",
+        "description": "Delete the server-side session and clear the cookie.\n\nWith a dead session ``require_session`` answers 401 and clears the cookie itself, so logout\nnever leaves a stale cookie behind (review FE-CR-01).",
         "operationId": "logout_api_v1_auth_logout_post",
         "responses": {
           "204": {
