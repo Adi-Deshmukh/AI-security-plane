@@ -12,6 +12,8 @@ from collections.abc import Iterator
 
 import pytest
 
+pytest_plugins = ["tests.fixtures_db"]
+
 
 def generate_key_b64() -> str:
     """Return base64 text of 32 random bytes (an AES-256 key)."""
