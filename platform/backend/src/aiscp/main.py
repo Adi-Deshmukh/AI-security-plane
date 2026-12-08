@@ -19,6 +19,7 @@ from aiscp.core.security_headers import SecurityHeadersMiddleware
 from aiscp.health.router import router as health_router
 from aiscp.identity.router import protected as auth_protected_router
 from aiscp.identity.router import public as auth_public_router
+from aiscp.settings.router import router as settings_router
 
 API_TITLE = "AI Security Control Plane API"
 API_VERSION = "0.1.0"
@@ -58,5 +59,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(auth_public_router, prefix=API_PREFIX)
     app.include_router(auth_protected_router, prefix=API_PREFIX)
+    app.include_router(settings_router, prefix=API_PREFIX)
 
     return app

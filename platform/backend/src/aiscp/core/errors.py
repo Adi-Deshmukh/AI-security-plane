@@ -15,6 +15,8 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg.errors import UniqueViolation
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
@@ -23,6 +25,8 @@ from aiscp.core.logging import get_logger
 PROBLEM_MEDIA_TYPE: Final = "application/problem+json"
 PROBLEM_TYPE_PREFIX: Final = "urn:aiscp:problem:"
 GENERIC_500_DETAIL: Final = "An unexpected error occurred."
+CONFLICT_DETAIL: Final = "The resource was changed by a concurrent request. Retry the request."
+_STANDARD_PROBLEM_KEYS: Final = frozenset({"type", "title", "status", "detail", "request_id"})
 
 _log = get_logger("aiscp.errors")
 
@@ -34,9 +38,19 @@ class AppError(Exception):
     type_slug: str = "internal-error"
     title: str = "Internal Server Error"
 
-    def __init__(self, detail: str | None = None, *, headers: Mapping[str, str] | None = None):
+    def __init__(
+        self,
+        detail: str | None = None,
+        *,
+        headers: Mapping[str, str] | None = None,
+        extra: Mapping[str, Any] | None = None,
+    ):
+        """``extra`` adds non-secret members to the problem document (never standard keys)."""
         self.detail = detail if detail is not None else self.title
         self.headers: dict[str, str] = dict(headers or {})
+        self.extra: dict[str, Any] = dict(extra or {})
+        if self.extra.keys() & _STANDARD_PROBLEM_KEYS:
+            raise ValueError("extra must not override standard problem members")
         super().__init__(self.detail)
 
 
@@ -139,7 +153,13 @@ async def _handle_app_error(request: Request, exc: Exception) -> Response:
         return await _handle_unhandled(request, exc)
     _log.info("app_error", status=exc.status, type_slug=exc.type_slug)
     return problem_response(
-        exc.status, exc.title, exc.detail, exc.type_slug, request_id_for(request), None, exc.headers
+        exc.status,
+        exc.title,
+        exc.detail,
+        exc.type_slug,
+        request_id_for(request),
+        exc.extra or None,
+        exc.headers,
     )
 
 
@@ -170,6 +190,21 @@ async def _handle_validation_error(request: Request, exc: Exception) -> Response
     )
 
 
+async def _handle_integrity_error(request: Request, exc: Exception) -> Response:
+    """A unique violation is a lost race between concurrent first-time writes: answer 409.
+
+    Every other integrity error is a bug and becomes a generic 500. Neither path renders
+    ``str(exc)``, which contains the statement parameters (possibly ciphertext or secrets).
+    """
+    if not isinstance(exc, IntegrityError) or not isinstance(exc.orig, UniqueViolation):
+        return await _handle_unhandled(request, exc)
+    constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+    _log.warning("unique_violation", constraint=constraint)
+    return problem_response(
+        409, ConflictError.title, CONFLICT_DETAIL, ConflictError.type_slug, request_id_for(request)
+    )
+
+
 async def _handle_unhandled(request: Request, exc: Exception) -> Response:
     request_id = request_id_for(request)
     _log.error("unhandled_error", request_id=request_id, exc_info=exc)
@@ -180,4 +215,5 @@ def install_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(IntegrityError, _handle_integrity_error)
     app.add_exception_handler(Exception, _handle_unhandled)
