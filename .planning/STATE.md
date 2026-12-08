@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-06-PLAN.md (01-05 still pending)
-last_updated: "2026-12-08T06:58:13.081Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-12-08T07:20:04.308Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 10
-  completed_plans: 5
-  percent: 50
+  completed_plans: 6
+  percent: 60
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 5 of 10 in current phase (next: 01-05; 01-06 completed ahead of it, wave 3)
+Plan: 6 of 10 in current phase (01-01..01-06 complete; next: 01-07)
 Status: Ready to execute
 Last activity: 2026-12-08
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [█████░░░░░] 50%
 | Phase 01 P03 | 40min | 2 tasks | 24 files |
 | Phase 01 P04 | 45min | 2 tasks | 9 files |
 | Phase 01 P06 | 35min | 2 tasks | 8 files |
+| Phase 01 P05 | 17min | 3 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-04: AuthService is flush-only; the 01-05 login route must commit before raising 401/429
 - [Phase 1]: 01-06: secret request fields masked as SecretStr before validation so ValidationError never holds plaintext
 - [Phase 1]: 01-06: AIProviderService is the only AI-key write path (SAVEPOINT; key_status unchanged/saved/failed); decrypt failures -> status=undecryptable, seal failures -> CredentialWriteError
+- [Phase 1]: 01-05: route enumeration walks FastAPI's router tree via fastapi.routing.iter_route_contexts (FastAPI >=0.137 nests _IncludedRouter in app.routes); new public routes go in PUBLIC
+- [Phase 1]: 01-05: a present Origin header is authoritative; Referer used only when Origin is absent/empty; multiple concurrent sessions per user allowed
+- [Phase 1]: 01-05: create_db_engine sets connect_timeout=5s; API get_db override mirrors production commit/rollback so commit-before-raise is proven
 
 ### Pending Todos
 
@@ -102,6 +106,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T06:57:37.518Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-12-08T07:19:52.937Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None

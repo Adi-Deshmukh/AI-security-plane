@@ -11,7 +11,7 @@
 - [x] **PLAT-02**: Backend refuses to start when required configuration (database URL, encryption key ring, session secret) is missing or malformed, with an error that names the setting but never prints its value
 - [x] **PLAT-03**: Application-level secrets are read from environment variables / an env file that lives outside the repository; the repository only contains `.env.example`
 - [x] **PLAT-04**: Database schema is created and evolved only through Alembic migrations (no `create_all`); `alembic check` passes in CI
-- [ ] **PLAT-05**: `GET /api/v1/health/live` reports process liveness and `GET /api/v1/health/ready` reports database connectivity and migration-at-head status without authentication and without leaking configuration
+- [x] **PLAT-05**: `GET /api/v1/health/live` reports process liveness and `GET /api/v1/health/ready` reports database connectivity and migration-at-head status without authentication and without leaking configuration
 - [x] **PLAT-06**: Every API error is returned as a consistent JSON problem document (type, title, status, detail, request_id); unexpected errors return a generic 500 without stack traces or internal details; validation errors never echo submitted input
 - [x] **PLAT-07**: Backend emits structured JSON logs with a request ID per request; a redaction processor removes secrets (tokens, keys, passwords, cookies, authorization headers, known key formats) from all log output including third-party loggers
 - [x] **PLAT-08**: Quality gates (ruff, mypy --strict, pytest against real PostgreSQL, frontend lint/typecheck/tests) run locally with one command each and fail on any error (no `|| true`)
@@ -22,8 +22,8 @@
 - [x] **AUTH-02**: Operator can log in with email and password; passwords are hashed with argon2id; login failure responses do not reveal whether the email exists
 - [x] **AUTH-03**: Operator's session persists across browser refresh via a server-side session (HttpOnly, SameSite=Lax cookie; only a hash of the token stored) with idle and absolute expiry
 - [x] **AUTH-04**: Operator can log out, which revokes the server-side session
-- [ ] **AUTH-05**: Every non-public API route rejects unauthenticated requests with 401 (deny by default, verified by a test that enumerates all routes)
-- [ ] **AUTH-06**: State-changing requests are rejected unless they pass an Origin allow-list check and carry a valid CSRF token
+- [x] **AUTH-05**: Every non-public API route rejects unauthenticated requests with 401 (deny by default, verified by a test that enumerates all routes)
+- [x] **AUTH-06**: State-changing requests are rejected unless they pass an Origin allow-list check and carry a valid CSRF token
 - [x] **AUTH-07**: Repeated failed logins trigger a temporary lockout
 - [x] **AUTH-08**: All data is scoped to a seeded organization (hidden in the UI) so multi-tenancy can be added without schema rework
 
@@ -122,7 +122,7 @@
 | PLAT-02 | Phase 1 | Complete |
 | PLAT-03 | Phase 1 | Complete |
 | PLAT-04 | Phase 1 | Complete |
-| PLAT-05 | Phase 1 | Pending |
+| PLAT-05 | Phase 1 | Complete |
 | PLAT-06 | Phase 1 | Complete |
 | PLAT-07 | Phase 1 | Complete |
 | PLAT-08 | Phase 1 | Complete |
@@ -130,8 +130,8 @@
 | AUTH-02 | Phase 1 | Complete |
 | AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 1 | Complete |
-| AUTH-05 | Phase 1 | Pending |
-| AUTH-06 | Phase 1 | Pending |
+| AUTH-05 | Phase 1 | Complete |
+| AUTH-06 | Phase 1 | Complete |
 | AUTH-07 | Phase 1 | Complete |
 | AUTH-08 | Phase 1 | Complete |
 | SET-01 | Phase 1 | Complete |
