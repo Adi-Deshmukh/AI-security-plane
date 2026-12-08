@@ -1,6 +1,8 @@
 """API tests for /api/v1/repositories endpoints (discovery, import, search, sync, removal)."""
 
+import io
 import json
+import sys
 import uuid
 from typing import Any
 
@@ -8,12 +10,18 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from aiscp.core.scope import DEFAULT_ORGANIZATION_ID, Scope
+from aiscp.identity.models import User
+from aiscp.main import create_app
 from aiscp.providers.github.client import GitHubClient
 from aiscp.repositories.dependencies import get_github_provider
 from aiscp.settings.models import Credential
+from aiscp.settings.service import CredentialService
+from tests.api.conftest import SettingsFactory, login, make_client, override_db
 
 REPOS = "/api/v1/repositories"
 VALIDATE = f"{REPOS}/github/validate"
@@ -28,6 +36,8 @@ class MockGitHubState:
         self.user_login = "octocat"
         self.repos_status = 200
         self.unreachable = False
+        # When set, every GitHub call answers 403 with these headers (rate limit).
+        self.rate_limit_headers: dict[str, str] | None = None
         self.repos: list[dict[str, Any]] = [
             {
                 "id": 4242,
@@ -72,6 +82,12 @@ class MockGitHubState:
         if self.unreachable:
             raise httpx.ConnectError("network down", request=request)
 
+        if self.rate_limit_headers is not None:
+            return httpx.Response(
+                403,
+                json={"message": "API rate limit exceeded"},
+                headers=self.rate_limit_headers,
+            )
         auth = request.headers.get("Authorization", "")
         if auth != f"Bearer {self.expected_token}":
             return httpx.Response(401, json={"message": "Bad credentials"})
@@ -278,3 +294,107 @@ def test_security_rejects_arbitrary_clone_urls_and_bad_credentials_never_return_
 
     # Unknown UUID -> 404
     assert logged_in_client.get(f"{REPOS}/{uuid.uuid4()}").status_code == 404
+
+
+def test_rate_limit_returns_429_with_retry_after_and_keeps_repository(
+    logged_in_client: TestClient, github_mock: MockGitHubState
+) -> None:
+    """WR-02: GitHub throttling is a 429 problem (never 401/403) and changes nothing stored."""
+    _save_pat(logged_in_client, github_mock.expected_token)
+    created = logged_in_client.post(REPOS, json={"provider_repo_id": 4242})
+    assert created.status_code == 201
+    before = created.json()
+
+    github_mock.rate_limit_headers = {"x-ratelimit-remaining": "0", "retry-after": "60"}
+    for method, url in (
+        ("POST", VALIDATE),
+        ("GET", AVAILABLE),
+        ("POST", f"{REPOS}/{before['id']}/sync"),
+        ("POST", REPOS),
+    ):
+        kwargs: dict[str, Any] = {"json": {"provider_repo_id": 4243}} if url == REPOS else {}
+        resp = logged_in_client.request(method, url, **kwargs)
+        assert resp.status_code == 429, (url, resp.text)
+        assert resp.headers["retry-after"] == "60"
+        assert resp.headers["content-type"].startswith("application/problem+json")
+        assert resp.json()["code"] == "github_rate_limited"
+        assert "rate limit" in resp.json()["detail"].lower()
+
+    github_mock.rate_limit_headers = None
+    after = logged_in_client.get(f"{REPOS}/{before['id']}").json()
+    assert after["connection_status"] == "connected"
+    assert after["can_read"] is True
+    assert after["last_commit"] == before["last_commit"]
+    assert after["last_synced_at"] == before["last_synced_at"]
+
+
+def test_saving_a_pat_with_invalid_characters_is_422_without_echo(
+    logged_in_client: TestClient,
+) -> None:
+    """WR-09: a token that cannot be sent as an HTTP header is rejected when it is saved."""
+    for bad in ("ghp_canary\u2019SAVE", "ghp_canary INNER", "ghp_canary\x07BEL"):
+        resp = logged_in_client.put(CREDENTIALS, json={"value": bad})
+        assert resp.status_code == 422, resp.text
+        assert "canary" not in resp.text
+        assert "printable ASCII" in resp.text
+
+
+def test_stored_non_ascii_pat_never_500s_or_leaks_into_logs(
+    make_settings: SettingsFactory,
+    db_session: Session,
+    admin: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-09 canary: a non-ASCII PAT saved before validation existed must not cause a 500.
+
+    No endpoint may fail with an encoding error, and no log line, response or audit row may
+    contain any part of the token (including the offending character or its position).
+    """
+    captured_logs = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", captured_logs)
+    settings = make_settings(log_level="DEBUG")
+    app = create_app(settings)
+    override_db(app, db_session)
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={})
+
+    app.dependency_overrides[get_github_provider] = lambda: GitHubClient(
+        transport=httpx.MockTransport(handler)
+    )
+    client = make_client(app)
+    login(client)
+
+    canary = "ghp_CANARYwr09\u2019tail"
+    # Bypass the API validation, as a token stored before the fix would.
+    CredentialService(db_session, settings).put(
+        Scope(organization_id=DEFAULT_ORGANIZATION_ID, user_id=admin.id),
+        "github_pat",
+        SecretStr(canary),
+    )
+    db_session.flush()
+
+    validate = client.post(VALIDATE)
+    assert validate.status_code == 200
+    assert validate.json()["valid"] is False
+    assert validate.json()["status"] == "invalid"
+    assert "invalid characters" in validate.json()["detail"]
+
+    for method, url, body in (
+        ("GET", AVAILABLE, None),
+        ("POST", REPOS, {"provider_repo_id": 4242}),
+    ):
+        resp = client.request(method, url, json=body)
+        assert resp.status_code == 400, (url, resp.text)
+        assert resp.json()["code"] == "github_token_invalid"
+        assert "invalid characters" in resp.json()["detail"]
+
+    responses = [validate.text]
+    assert calls == []
+    logs = captured_logs.getvalue()
+    for needle in ("CANARY", "wr09", "\u2019", "position", "UnicodeEncodeError"):
+        assert needle not in logs, needle
+        for text_ in responses:
+            assert needle not in text_, needle

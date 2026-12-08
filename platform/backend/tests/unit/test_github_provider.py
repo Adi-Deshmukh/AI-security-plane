@@ -11,6 +11,8 @@ from aiscp.providers.base import (
     ProviderAuthError,
     ProviderNotFoundError,
     ProviderPermissionError,
+    ProviderRateLimitedError,
+    ProviderTokenFormatError,
     ProviderUnavailableError,
 )
 from aiscp.providers.github.client import GitHubClient
@@ -335,3 +337,107 @@ def test_can_write_reflects_token_capability_not_user_role(
     assert listed[0].can_write is expected
     # Visibility to the token means it can read the repository.
     assert by_id.can_read is True
+
+
+# --- WR-02: rate limiting is not access denial --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("status_code", "headers", "body", "retry_after"),
+    [
+        (403, {"x-ratelimit-remaining": "0", "retry-after": "42"}, {"message": "x"}, 42),
+        (403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "FUTURE"}, {}, "reset"),
+        (403, {"x-ratelimit-remaining": "17", "retry-after": "60"}, {}, 60),
+        (
+            403,
+            {},
+            {"message": "You have exceeded a secondary rate limit. Please wait."},
+            None,
+        ),
+        (429, {}, {"message": "Too many requests"}, None),
+        (429, {"retry-after": "5"}, {}, 5),
+    ],
+)
+def test_rate_limits_raise_provider_rate_limited_error(
+    status_code: int, headers: dict[str, str], body: dict[str, str], retry_after: object
+) -> None:
+    reset_at = int(datetime.now(UTC).timestamp()) + 120
+    resolved = {k: (str(reset_at) if v == "FUTURE" else v) for k, v in headers.items()}
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status_code, json=body, headers=resolved)
+
+    client = GitHubClient(transport=httpx.MockTransport(handler))
+    calls = [
+        lambda: client.get_repository_by_id(SecretStr("ghp_abc"), 1),
+        lambda: client.get_repository_by_name(SecretStr("ghp_abc"), "acme", "app"),
+        lambda: client.list_repositories(SecretStr("ghp_abc")),
+        lambda: client.get_latest_commit(SecretStr("ghp_abc"), "acme", "app", "main"),
+        lambda: client.validate_token(SecretStr("ghp_abc")),
+    ]
+    for call in calls:
+        with pytest.raises(ProviderRateLimitedError) as info:
+            call()
+        assert not isinstance(info.value, ProviderPermissionError)
+        assert "rate limit" in str(info.value).lower()
+        if retry_after == "reset":
+            assert info.value.retry_after is not None
+            assert 100 <= info.value.retry_after <= 121
+        else:
+            assert info.value.retry_after == retry_after
+
+
+def test_plain_403_is_still_permission_denied() -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            403,
+            json={"message": "Resource not accessible by personal access token"},
+            headers={"x-ratelimit-remaining": "4999"},
+        )
+
+    client = GitHubClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(ProviderPermissionError):
+        client.get_repository_by_id(SecretStr("ghp_abc"), 1)
+    # WR-03: a denied commit lookup is an error, not "no commits".
+    with pytest.raises(ProviderPermissionError):
+        client.get_latest_commit(SecretStr("ghp_abc"), "acme", "app", "main")
+    denied = client.validate_token(SecretStr("ghp_abc"))
+    assert denied.status == "invalid"
+
+
+# --- WR-09: a token that cannot be sent as a header -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad_token",
+    [
+        "ghp_canary\u2019QUOTE",  # smart quote from a paste
+        "ghp_canary\u00e9ACCENT",
+        "ghp_canary SPACE",
+        "ghp_canary\x00NUL",
+        "ghp_canary\nNEWLINE",
+    ],
+)
+def test_token_with_invalid_characters_is_rejected_before_any_request(bad_token: str) -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={})
+
+    client = GitHubClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(ProviderTokenFormatError) as info:
+        client.get_repository_by_id(SecretStr(bad_token), 1)
+    assert isinstance(info.value, ProviderAuthError)
+    message = str(info.value)
+    assert "canary" not in message
+    assert "position" not in message
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+
+    result = client.validate_token(SecretStr(bad_token))
+    assert result.valid is False
+    assert result.status == "invalid"
+    assert result.detail is not None
+    assert "canary" not in result.detail
+    assert calls == []

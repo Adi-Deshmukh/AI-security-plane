@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session
 
 from aiscp.audit.models import AuditAction, AuditEvent
 from aiscp.core.config import Settings
-from aiscp.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from aiscp.core.errors import (
+    BadGatewayError,
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    TooManyRequestsError,
+)
 from aiscp.core.scope import Scope
 from aiscp.identity.models import Organization, User
 from aiscp.identity.service import AdminBootstrapService
@@ -20,6 +27,8 @@ from aiscp.providers.base import (
     ProviderAuthError,
     ProviderNotFoundError,
     ProviderPermissionError,
+    ProviderRateLimitedError,
+    ProviderUnavailableError,
     RemoteCommit,
     RemoteRepository,
 )
@@ -39,6 +48,7 @@ class FakeProvider:
         auth_error: bool = False,
         permission_error: bool = False,
         not_found_error: bool = False,
+        rate_limited: bool = False,
     ) -> None:
         self.repos = repos or [
             RemoteRepository(
@@ -86,9 +96,16 @@ class FakeProvider:
         self.auth_error = auth_error
         self.permission_error = permission_error
         self.not_found_error = not_found_error
+        self.rate_limited = rate_limited
+        self.commit_error: Exception | None = None
+
+    def _maybe_rate_limit(self) -> None:
+        if self.rate_limited:
+            raise ProviderRateLimitedError(retry_after=30)
 
     def validate_token(self, token: SecretStr) -> GitHubTokenValidation:
         assert token.get_secret_value()
+        self._maybe_rate_limit()
         return self.validation
 
     def list_repositories(
@@ -96,6 +113,7 @@ class FakeProvider:
     ) -> list[RemoteRepository]:
         del max_pages
         assert token.get_secret_value()
+        self._maybe_rate_limit()
         if self.auth_error:
             raise ProviderAuthError("GitHub rejected the configured token.")
         if self.permission_error:
@@ -107,6 +125,7 @@ class FakeProvider:
 
     def get_repository_by_id(self, token: SecretStr, provider_repo_id: int) -> RemoteRepository:
         assert token.get_secret_value()
+        self._maybe_rate_limit()
         if self.auth_error:
             raise ProviderAuthError("GitHub rejected the configured token.")
         if self.permission_error:
@@ -136,6 +155,8 @@ class FakeProvider:
         self, token: SecretStr, owner: str, name: str, branch: str
     ) -> RemoteCommit | None:
         assert token.get_secret_value()
+        if self.commit_error is not None:
+            raise self.commit_error
         return self.commits.get((owner, name, branch))
 
 
@@ -323,3 +344,123 @@ def test_unknown_write_capability_is_stored_and_returned_as_none(
     synced = service.sync_repository(actor_scope, added.id)
     assert synced.can_write is None
     assert synced.connection_status == "connected"
+
+
+COMMIT_SHA = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
+
+
+def _audit_count(db_session: Session, action: AuditAction) -> int:
+    return len(
+        list(db_session.scalars(select(AuditEvent.id).where(AuditEvent.action == action.value)))
+    )
+
+
+def _connected_repo(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> tuple[RepositoryService, FakeProvider, uuid.UUID]:
+    CredentialService(db_session, svc_settings).put(
+        actor_scope, "github_pat", SecretStr("ghp_0123456789abcdef0123456789abcdef")
+    )
+    provider = FakeProvider()
+    service = RepositoryService(db_session, svc_settings, provider)
+    added = service.add_repository(actor_scope, RepositoryCreate(provider_repo_id=1001))
+    assert added.last_commit is not None
+    return service, provider, added.id
+
+
+def test_rate_limit_is_429_and_never_changes_stored_repository(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    """WR-02: a throttle is reported as rate-limited and is never persisted as access denial."""
+    service, provider, repo_id = _connected_repo(db_session, svc_settings, actor_scope)
+    synced_before = _audit_count(db_session, AuditAction.REPOSITORY_SYNCED)
+    provider.rate_limited = True
+
+    for call in (
+        lambda: service.sync_repository(actor_scope, repo_id),
+        lambda: service.list_available_github_repositories(actor_scope),
+        lambda: service.validate_github_token(actor_scope),
+        lambda: service.add_repository(actor_scope, RepositoryCreate(provider_repo_id=1002)),
+    ):
+        with pytest.raises(TooManyRequestsError) as info:
+            call()
+        assert info.value.headers == {"Retry-After": "30"}
+
+    db_session.expire_all()
+    stored = service.get_repository(actor_scope, repo_id)
+    assert stored.connection_status == "connected"
+    assert stored.can_read is True
+    assert stored.can_write is True
+    assert stored.last_commit is not None
+    assert stored.last_commit.sha == COMMIT_SHA
+    assert _audit_count(db_session, AuditAction.REPOSITORY_SYNCED) == synced_before
+    assert service.list_repositories(actor_scope).total == 1
+
+
+def test_commit_lookup_rate_limit_keeps_stored_commit(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    """WR-03: a throttled /commits call raises 429 and keeps the stored commit snapshot."""
+    service, provider, repo_id = _connected_repo(db_session, svc_settings, actor_scope)
+    provider.commit_error = ProviderRateLimitedError(retry_after=None)
+    with pytest.raises(TooManyRequestsError) as info:
+        service.sync_repository(actor_scope, repo_id)
+    assert "Retry-After" not in info.value.headers
+    db_session.expire_all()
+    stored = service.get_repository(actor_scope, repo_id)
+    assert stored.connection_status == "connected"
+    assert stored.last_commit is not None
+    assert stored.last_commit.sha == COMMIT_SHA
+
+
+def test_commit_lookup_unavailable_is_502_and_keeps_stored_commit(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    service, provider, repo_id = _connected_repo(db_session, svc_settings, actor_scope)
+    provider.commit_error = ProviderUnavailableError("Could not reach GitHub API.")
+    with pytest.raises(BadGatewayError):
+        service.sync_repository(actor_scope, repo_id)
+    db_session.expire_all()
+    stored = service.get_repository(actor_scope, repo_id)
+    assert stored.last_commit is not None
+    assert stored.last_commit.sha == COMMIT_SHA
+    assert stored.connection_status == "connected"
+
+
+def test_commit_lookup_denied_is_not_healthy_and_keeps_stored_commit(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    """WR-03: the repo is visible but its contents are denied -> not connected, commit kept."""
+    service, provider, repo_id = _connected_repo(db_session, svc_settings, actor_scope)
+    provider.commit_error = ProviderPermissionError("GitHub denied access.")
+    synced = service.sync_repository(actor_scope, repo_id)
+    assert synced.connection_status == "access_denied"
+    assert synced.can_read is False
+    assert synced.last_commit is not None
+    assert synced.last_commit.sha == COMMIT_SHA
+
+
+def test_add_with_denied_commit_lookup_is_rejected(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    CredentialService(db_session, svc_settings).put(
+        actor_scope, "github_pat", SecretStr("ghp_0123456789abcdef0123456789abcdef")
+    )
+    provider = FakeProvider()
+    provider.commit_error = ProviderPermissionError("GitHub denied access.")
+    service = RepositoryService(db_session, svc_settings, provider)
+    with pytest.raises(ForbiddenError):
+        service.add_repository(actor_scope, RepositoryCreate(provider_repo_id=1001))
+    assert service.list_repositories(actor_scope).total == 0
+
+
+def test_sync_with_rejected_token_records_token_invalid(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    """WR-10: an upstream 401 is recorded as token_invalid, not the generic error."""
+    service, provider, repo_id = _connected_repo(db_session, svc_settings, actor_scope)
+    provider.auth_error = True
+    synced = service.sync_repository(actor_scope, repo_id)
+    assert synced.connection_status == "token_invalid"
+    assert synced.last_commit is not None
+    assert synced.last_commit.sha == COMMIT_SHA
