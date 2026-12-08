@@ -1,5 +1,6 @@
 """Admin bootstrap service and the ``aiscp create-admin`` CLI on real PostgreSQL."""
 
+import getpass
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,9 +12,11 @@ from sqlalchemy.orm import Session
 
 from aiscp import cli
 from aiscp.core.config import ConfigError
+from aiscp.devtools.with_db_lock import TEST_DB_LOCK_KEY
 from aiscp.identity.models import Membership, MembershipRole, User
 from aiscp.identity.passwords import verify_password
 from aiscp.identity.service import (
+    ADMIN_BOOTSTRAP_LOCK_KEY,
     AdminBootstrapService,
     AdminExistsError,
     InvalidEmailError,
@@ -98,7 +101,7 @@ def _prompt(monkeypatch: pytest.MonkeyPatch, *answers: str) -> list[str]:
         prompts.append(prompt)
         return queue.pop(0)
 
-    monkeypatch.setattr(cli.getpass, "getpass", fake_getpass)
+    monkeypatch.setattr(getpass, "getpass", fake_getpass)
     return prompts
 
 
@@ -193,3 +196,8 @@ def test_cli_requires_email(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["create-admin"])
     assert excinfo.value.code == 2
+
+
+def test_admin_bootstrap_lock_key_differs_from_test_db_lock_key() -> None:
+    # A shared key would make create_admin block forever on the lock held by the test session.
+    assert ADMIN_BOOTSTRAP_LOCK_KEY != TEST_DB_LOCK_KEY

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from argon2 import PasswordHasher
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -14,9 +15,9 @@ from aiscp.audit.models import AuditAction, AuditEvent
 from aiscp.core import db as core_db
 from aiscp.core.config import Settings
 from aiscp.core.scope import Scope
+from aiscp.identity import passwords
 from aiscp.identity import service as auth_service_module
 from aiscp.identity.models import User, UserSession
-from aiscp.identity.passwords import hash_password
 from aiscp.identity.service import (
     AdminBootstrapService,
     AuthService,
@@ -49,7 +50,7 @@ def _key() -> str:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        _env_file=None,  # type: ignore[call-arg]
+        _env_file=None,
         env="test",
         database_url="postgresql+psycopg://u:pw@127.0.0.1:5432/unused",  # type: ignore[arg-type]
         encryption_keys=f"k1:{_key()}",  # type: ignore[arg-type]
@@ -145,7 +146,7 @@ def test_unknown_email_runs_dummy_verify_and_audits_without_email(
     auth: AuthService, admin: User, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[None] = []
-    real_dummy = auth_service_module.dummy_verify
+    real_dummy = passwords.dummy_verify
 
     def spy() -> None:
         calls.append(None)
@@ -248,8 +249,6 @@ def test_login_succeeds_after_lock_expires(
 def test_successful_login_rehashes_outdated_hash(
     auth: AuthService, admin: User, db_session: Session
 ) -> None:
-    from argon2 import PasswordHasher
-
     weak = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
     admin.password_hash = weak
     db_session.flush()
@@ -329,9 +328,7 @@ def test_activity_slides_idle_expiry_but_never_past_absolute(
             .where(UserSession.token_hash == hash_token(issued.raw_token))
             .execution_options(populate_existing=True)
         ).one()
-        assert row.idle_expires_at == min(
-            clock.now + timedelta(hours=12), T0 + timedelta(days=7)
-        )
+        assert row.idle_expires_at == min(clock.now + timedelta(hours=12), T0 + timedelta(days=7))
         assert row.last_seen_at == clock.now
 
     clock.now = T0 + timedelta(days=7, seconds=1)
@@ -342,8 +339,14 @@ def test_absolute_expiry_applies_even_when_recently_active(
     auth: AuthService, admin: User, clock: FakeClock
 ) -> None:
     issued = auth.create_session(admin)
-    clock.now = T0 + timedelta(days=6, hours=23)
+    # Active every 6 hours up to one minute before the absolute limit.
+    while clock.now < T0 + timedelta(days=6, hours=18):
+        clock.advance(hours=6)
+        assert auth.resolve_session(issued.raw_token) is not None
+    clock.now = T0 + timedelta(days=7, minutes=-1)
     assert auth.resolve_session(issued.raw_token) is not None
+
+    # One minute of inactivity later the idle window is still open, but the absolute one is not.
     clock.now = T0 + timedelta(days=7, seconds=1)
     assert auth.resolve_session(issued.raw_token) is None
 
