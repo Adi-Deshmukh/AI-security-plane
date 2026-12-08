@@ -4,7 +4,8 @@ Routes only parse, scope, call a service and return a response schema (D-06). Se
 through request bodies and never leave: every response model describes credentials by
 ``kind``, ``configured``, ``status`` and ``updated_at`` only (D-21, D-24).
 
-Transactions: ``get_db`` commits when the handler returns and rolls back when it raises. The
+Transactions: ``get_db`` (via ``DbSession``, function scope) commits when the handler returns,
+before the response is sent, and rolls back when it raises. The
 AI-provider route is the one exception that commits explicitly, because a failed key write must
 still persist the provider config before the 400 problem is raised (UI-SPEC amendment 2).
 """
@@ -12,9 +13,8 @@ still persist the provider config before the 400 problem is raised (UI-SPEC amen
 from typing import Annotated, Final
 
 from fastapi import Depends, Request, Response
-from sqlalchemy.orm import Session
 
-from aiscp.core.db import get_db
+from aiscp.core.db import DbSession
 from aiscp.core.errors import BadRequestError, request_id_for
 from aiscp.core.routing import protected_router
 from aiscp.identity.dependencies import AppSettings, CurrentScope
@@ -37,8 +37,6 @@ from aiscp.settings.service import (
 AI_KEY_NOT_SAVED_DETAIL: Final = "AI settings saved, but the API key couldn't be saved."
 
 router = protected_router(prefix="/settings", tags=["settings"])
-
-DbSession = Annotated[Session, Depends(get_db)]
 
 
 def _request_id(request: Request) -> str:

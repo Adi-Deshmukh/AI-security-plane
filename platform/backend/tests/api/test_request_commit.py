@@ -11,6 +11,8 @@ from typing import Final, NoReturn
 
 import pytest
 from fastapi import FastAPI
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from starlette.requests import Request
@@ -97,6 +99,31 @@ def test_get_db_uses_the_app_settings_not_the_environment(
 
     generator = core_db.get_db(request)
     assert next(generator) is sentinel
-    generator.close()
+    with pytest.raises(StopIteration):
+        next(generator)
 
     assert seen == [api_settings]
+
+
+def _db_dependency_scopes(dependant: Dependant) -> list[str | None]:
+    scopes: list[str | None] = []
+    for sub in dependant.dependencies:
+        if sub.call is core_db.get_db:
+            scopes.append(sub.scope)
+        scopes.extend(_db_dependency_scopes(sub))
+    return scopes
+
+
+def test_every_route_session_is_function_scoped(app: FastAPI) -> None:
+    """A request-scoped ``get_db`` anywhere would commit after the response again."""
+    checked = 0
+    # FastAPI >= 0.137 keeps included routers as a tree; the effective route carries the
+    # router-level dependencies (require_session) as well as the handler's own.
+    for context in iter_route_contexts(app.routes):
+        dependant = getattr(context, "dependant", None)
+        if not isinstance(dependant, Dependant):
+            continue
+        for scope in _db_dependency_scopes(dependant):
+            assert scope == "function", f"{context.path}: get_db scope {scope!r}"
+            checked += 1
+    assert checked >= 17, "router-level require_session dependencies were not walked"

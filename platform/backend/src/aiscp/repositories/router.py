@@ -4,9 +4,8 @@ import uuid
 from typing import Annotated
 
 from fastapi import Depends, Query, Request, Response
-from sqlalchemy.orm import Session
 
-from aiscp.core.db import get_db
+from aiscp.core.db import DbSession
 from aiscp.core.errors import request_id_for
 from aiscp.core.routing import protected_router
 from aiscp.identity.dependencies import AppSettings, CurrentScope
@@ -21,8 +20,6 @@ from aiscp.repositories.schemas import (
 from aiscp.repositories.service import RepositoryService
 
 router = protected_router(prefix="/repositories", tags=["repositories"])
-
-DbSession = Annotated[Session, Depends(get_db)]
 
 
 def _request_id(request: Request) -> str:

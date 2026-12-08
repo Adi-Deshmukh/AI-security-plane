@@ -7,13 +7,12 @@ is created (that would deadlock on the ``FOR UPDATE`` user-row lock).
 """
 
 from datetime import timedelta
-from typing import Annotated, Final
+from typing import Final
 
-from fastapi import Depends, Request, Response
-from sqlalchemy.orm import Session
+from fastapi import Request, Response
 
 from aiscp.core.config import Settings
-from aiscp.core.db import get_db
+from aiscp.core.db import DbSession
 from aiscp.core.errors import TooManyRequestsError, UnauthorizedError
 from aiscp.core.routing import protected_router, public_router
 from aiscp.identity.dependencies import AppSettings, CurrentSession
@@ -25,8 +24,6 @@ LOCKED_DETAIL: Final = "Too many failed login attempts. Try again later."
 
 public = public_router(prefix="/auth", tags=["auth"])
 protected = protected_router(prefix="/auth", tags=["auth"])
-
-DbSession = Annotated[Session, Depends(get_db)]
 
 
 def _session_max_age(settings: Settings) -> int:

@@ -9,10 +9,9 @@
 from typing import Annotated, Final
 
 from fastapi import Depends, Request
-from sqlalchemy.orm import Session
 
 from aiscp.core.config import Settings
-from aiscp.core.db import get_db
+from aiscp.core.db import DbSession
 from aiscp.core.errors import ForbiddenError, UnauthorizedError
 from aiscp.core.scope import Scope
 from aiscp.identity.service import AuthService, ResolvedSession
@@ -31,7 +30,7 @@ def app_settings(request: Request) -> Settings:
 
 def require_session(
     request: Request,
-    db: Annotated[Session, Depends(get_db)],
+    db: DbSession,
     settings: Annotated[Settings, Depends(app_settings)],
 ) -> ResolvedSession:
     """Resolve the session cookie or raise 401. Slides the idle expiry of a live session."""

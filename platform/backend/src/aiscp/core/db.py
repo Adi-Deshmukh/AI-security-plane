@@ -8,7 +8,9 @@ parameters never appear in SQLAlchemy error messages or logs.
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Annotated
 
+from fastapi import Depends, Request
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -83,7 +85,21 @@ def session_scope(settings: Settings | None = None) -> Iterator[Session]:
         session.close()
 
 
-def get_db() -> Iterator[Session]:
-    """FastAPI dependency: one session per request, committed on success, rolled back on error."""
-    with session_scope() as session:
+def get_db(request: Request) -> Iterator[Session]:
+    """FastAPI dependency: one session per request, committed on success, rolled back on error.
+
+    Uses the Settings the application was built with (``app.state.settings``), never the
+    environment, so the request database is the one ``/health/ready`` probes.
+
+    Always inject it through ``DbSession``: its ``scope="function"`` makes FastAPI exit this
+    dependency (and so ``COMMIT``) before the response is sent. With the default
+    ``scope="request"`` the commit would run after a 2xx had already gone to the client.
+    """
+    settings: Settings = request.app.state.settings
+    with session_scope(settings) as session:
         yield session
+
+
+# The one way to get the request session. Every use must share this exact scope so FastAPI's
+# per-request dependency cache yields a single session for the dependencies and the handler.
+DbSession = Annotated[Session, Depends(get_db, scope="function")]
