@@ -44,21 +44,48 @@ def _register_check_config(subparsers: Subparsers) -> None:
     parser.set_defaults(handler=_check_config)
 
 
+class PasswordInputError(ValueError):
+    """The password could not be read (empty stdin or mismatched confirmation)."""
+
+
+def _read_password_stdin() -> str:
+    """Read exactly one line from stdin and strip only its line terminator."""
+    line = sys.stdin.readline()
+    line = line.removesuffix("\n").removesuffix("\r")
+    if line == "":
+        raise PasswordInputError("No password received on stdin.")
+    return line
+
+
+def _prompt_password() -> str:
+    password = getpass.getpass("Password: ")
+    confirmation = getpass.getpass("Confirm password: ")
+    if password != confirmation:
+        raise PasswordInputError("Passwords do not match.")
+    return password
+
+
 def _create_admin(args: argparse.Namespace) -> int:
-    """Create the single admin. The password is read with getpass only, never argv or env."""
+    """Create the single admin.
+
+    The password comes from getpass, or from one stdin line with ``--password-stdin`` (for
+    automation, like ``docker login --password-stdin``). Never argv or env.
+    """
     try:
         email = normalize_email(args.email)
-        password = getpass.getpass("Password: ")
-        confirmation = getpass.getpass("Confirm password: ")
-        if password != confirmation:
-            print("Passwords do not match.", file=sys.stderr)
-            return EXIT_CONFIG_ERROR
+        password = _read_password_stdin() if args.password_stdin else _prompt_password()
         validate_password_policy(password, email)
         settings = load_settings()
         with session_scope(settings) as session:
             user = AdminBootstrapService(session).create_admin(email, password)
             created_email = user.email
-    except (ConfigError, InvalidEmailError, WeakPasswordError, AdminExistsError) as err:
+    except (
+        ConfigError,
+        InvalidEmailError,
+        WeakPasswordError,
+        AdminExistsError,
+        PasswordInputError,
+    ) as err:
         print(str(err), file=sys.stderr)
         return EXIT_CONFIG_ERROR
     print(f"Admin created: {created_email}")
@@ -67,9 +94,17 @@ def _create_admin(args: argparse.Namespace) -> int:
 
 def _register_create_admin(subparsers: Subparsers) -> None:
     parser = subparsers.add_parser(
-        "create-admin", help="create the admin user (prompts for the password)"
+        "create-admin",
+        help="create the admin user (prompts for the password)",
+        # No prefix matching: an abbreviated "--password" must never be accepted.
+        allow_abbrev=False,
     )
     parser.add_argument("--email", required=True, help="admin email address")
+    parser.add_argument(
+        "--password-stdin",
+        action="store_true",
+        help="read the password from the first line of stdin instead of prompting",
+    )
     parser.set_defaults(handler=_create_admin)
 
 
