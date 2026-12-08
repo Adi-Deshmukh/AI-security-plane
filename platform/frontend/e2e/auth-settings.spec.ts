@@ -193,3 +193,32 @@ test("login, settings round trip with DOM canary, logout and lockout", async ({ 
   await expect(page.getByText(/Too many failed attempts\. Try again in \d+ minutes?\./)).toBeVisible();
   await expect(page).toHaveURL(/\/login(\?|$)/);
 });
+
+test("cookie present but session invalid: the login form stays reachable (FE-CR-01)", async ({
+  page,
+  baseURL,
+}) => {
+  // A cookie the backend does not recognise (expired, revoked, or from a reset database).
+  await page.context().addCookies([
+    { name: "aiscp_session", value: `dead-${randomToken(32)}`, url: baseURL ?? "http://localhost:3000" },
+  ]);
+  let navigations = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigations += 1;
+  });
+
+  await page.goto("/settings");
+
+  await expect(page).toHaveURL(/\/login\?/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  // The backend's 401 cleared the dead cookie.
+  const cookies = await page.context().cookies();
+  expect(cookies.find((cookie) => cookie.name === "aiscp_session")).toBeUndefined();
+
+  // No redirect loop: the page settles on the form.
+  const settled = navigations;
+  await page.waitForTimeout(2_000);
+  expect(navigations).toBe(settled);
+  await expect(page).toHaveURL(/\/login\?/);
+  await expect(page.getByLabel("Email")).toBeVisible();
+});

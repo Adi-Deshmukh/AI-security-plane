@@ -36,7 +36,7 @@ describe("api client", () => {
 
     expect(clear).toHaveBeenCalledTimes(1);
     expect(getCsrfToken()).toBeNull();
-    expect(redirect).toHaveBeenCalledWith("/login?next=%2Fsettings%3Ftab%3Dai");
+    expect(redirect).toHaveBeenCalledWith("/login?reason=expired&next=%2Fsettings%3Ftab%3Dai");
   });
 
   it("does not redirect on a 401 from the login call", async () => {

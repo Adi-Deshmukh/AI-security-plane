@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { getCsrfToken, setCsrfToken } from "@/lib/auth";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import * as navigation from "@/lib/navigation";
 import { queryClient } from "@/lib/query-client";
 import { problemResponse } from "@/test-utils";
 
 const replace = vi.fn();
+const redirect = vi.fn();
 let pathname = "/";
 
 vi.mock("next/navigation", () => ({
@@ -31,6 +33,8 @@ function renderSidebar() {
 describe("AppSidebar", () => {
   beforeEach(() => {
     replace.mockReset();
+    redirect.mockReset();
+    vi.spyOn(navigation, "hardRedirect").mockImplementation(redirect);
     pathname = "/";
     setCsrfToken("csrf-abc");
   });
@@ -62,18 +66,35 @@ describe("AppSidebar", () => {
     expect(screen.getByText("admin@example.com")).toBeInTheDocument();
   });
 
-  it("logs out with the CSRF header, clears client state and returns to /login", async () => {
+  it("logs out with the CSRF header, drops the CSRF token and hard-navigates to /login", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     const clear = vi.spyOn(queryClient, "clear");
     renderSidebar();
     await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith("/login"));
     const request = fetchMock.mock.calls[0][0] as Request;
     expect(new URL(request.url).pathname).toBe("/api/v1/auth/logout");
     expect(request.method).toBe("POST");
     expect(request.headers.get("X-CSRF-Token")).toBe("csrf-abc");
-    expect(clear).toHaveBeenCalled();
+    expect(getCsrfToken()).toBeNull();
+    // FE-WR-09: clearing the cache while the authenticated layout is mounted refetches /auth/me
+    // (401) and races the navigation. The full navigation drops in-memory state anyway.
+    expect(clear).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a 401 from logout as already signed out and lands on the reachable login form", async () => {
+    window.history.pushState({}, "", "/settings");
+    pathname = "/settings";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(problemResponse(401)));
+    renderSidebar();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(redirect).toHaveBeenCalled());
+    for (const [url] of redirect.mock.calls) {
+      expect(url).toMatch(/^\/login\?reason=expired/);
+    }
     expect(getCsrfToken()).toBeNull();
   });
 
@@ -83,5 +104,6 @@ describe("AppSidebar", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Log out" })).toBeEnabled());
     expect(replace).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
   });
 });

@@ -227,6 +227,74 @@ def test_logout_without_session_is_401(client: TestClient) -> None:
     assert client.post(LOGOUT).status_code == 401
 
 
+# --- dead session cookie (review FE-CR-01) ---------------------------------------------------
+
+
+def _assert_clears_session_cookie(response_headers: list[str], *, secure: bool = False) -> None:
+    attrs = _attributes(_cookie_header(response_headers, "aiscp_session"))
+    assert attrs["max-age"] == "0"
+    assert attrs["path"] == "/"
+    assert "httponly" in attrs
+    assert attrs["samesite"].lower() == "lax"
+    assert ("secure" in attrs) is secure
+
+
+def _dead_cookie_client(app: FastAPI, api_settings: Settings) -> TestClient:
+    dead = make_client(app)
+    dead.cookies.set(api_settings.session_cookie_name, "not-a-live-session-token")
+    return dead
+
+
+@pytest.mark.parametrize("path", [ME, CSRF, "/api/v1/settings"])
+def test_dead_session_cookie_401_clears_the_cookie(
+    app: FastAPI, api_settings: Settings, path: str
+) -> None:
+    response = _dead_cookie_client(app, api_settings).get(path)
+    assert response.status_code == 401
+    assert response.headers["content-type"].startswith("application/problem+json")
+    _assert_clears_session_cookie(response.headers.get_list("set-cookie"))
+
+
+def test_revoked_session_cookie_401_clears_the_cookie(
+    logged_in_client: TestClient, api_settings: Settings
+) -> None:
+    raw_token = logged_in_client.cookies[api_settings.session_cookie_name]
+    assert logged_in_client.post(LOGOUT).status_code == 204
+    replay = make_client(logged_in_client.app)  # type: ignore[arg-type]
+    replay.cookies.set(api_settings.session_cookie_name, raw_token)
+
+    response = replay.get(ME)
+
+    assert response.status_code == 401
+    _assert_clears_session_cookie(response.headers.get_list("set-cookie"))
+
+
+def test_missing_session_cookie_401_also_clears(client: TestClient) -> None:
+    response = client.get(ME)
+    assert response.status_code == 401
+    _assert_clears_session_cookie(response.headers.get_list("set-cookie"))
+
+
+def test_logout_with_dead_session_is_401_and_clears_the_cookie(
+    app: FastAPI, api_settings: Settings
+) -> None:
+    dead = _dead_cookie_client(app, api_settings)
+    dead.headers[CSRF_HEADER] = "irrelevant"
+    response = dead.post(LOGOUT)
+    assert response.status_code == 401
+    _assert_clears_session_cookie(response.headers.get_list("set-cookie"))
+
+
+def test_dead_session_clearing_cookie_is_secure_when_configured(
+    make_settings: SettingsFactory, db_session: Session, api_settings: Settings
+) -> None:
+    app = create_app(make_settings(cookie_secure=True))
+    override_db(app, db_session)
+    response = _dead_cookie_client(app, api_settings).get(ME)
+    assert response.status_code == 401
+    _assert_clears_session_cookie(response.headers.get_list("set-cookie"), secure=True)
+
+
 def test_multiple_sessions_are_independent(
     app: FastAPI, admin: User, api_settings: Settings
 ) -> None:
