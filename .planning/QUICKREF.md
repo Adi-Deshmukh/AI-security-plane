@@ -35,3 +35,10 @@ Root: `platform/backend/src/aiscp/`. Tests: `platform/backend/tests/`.
 - CLI: `aiscp check-config | create-admin --email | export-openapi --out PATH`.
 - `tests/fixtures_db.py`: `db_session` (outer txn rolled back; commits become savepoints), `default_org_id`, `migrated_database`. Integration tests in `tests/integration/` auto-get the `db` marker. Wrap expected-failing SQL in `session.begin_nested()`; call `session.expire_all()` after raw SQL UPDATEs.
 - Advisory-lock keys: never reuse `TEST_DB_LOCK_KEY` or `ADMIN_BOOTSTRAP_LOCK_KEY`.
+
+## Frontend (platform/frontend, plan 01-08)
+- Gate: `bash platform/scripts/frontend-gates.sh` (eslint, tsc --noEmit, vitest; fails on `font-medium` in src). Build: `npm run build`.
+- API client: `src/lib/api/client.ts` exports `api` (openapi-fetch, same-origin `/api`, CSRF header injection) and `unwrap`; `ApiError` in `src/lib/api/problem.ts`. Types: `src/lib/api/schema.d.ts` from `npm run gen:api` (after sourcing dev-env; uses `aiscp export-openapi`, no server needed).
+- Auth redirect: `src/proxy.ts` -> `decideRedirect` in `src/lib/proxy-logic.ts` (cookie presence only; backend is authoritative). `safe-next.ts` guards open redirects. Security headers in `src/lib/security-headers.ts`.
+- UI: shadcn on Base UI in `src/components/ui`; `cn` from `@/lib/utils` (clsx+tailwind-merge). `npx shadcn add` re-adds the `cn` package and wrong imports — re-point to `@/lib/utils` and uninstall it. Tailwind via `@tailwindcss/turbopack`; `shadcn/tailwind.css` vendored at `src/app/shadcn-tailwind.css`.
+- Test helpers: `src/test-utils.tsx`. `/settings` page and dashboard Configuration card arrive in 01-09.

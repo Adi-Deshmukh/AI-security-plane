@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-07-PLAN.md
+stopped_at: Completed 01-08-PLAN.md
 last_updated: "2026-12-08T07:32:38.660Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 10
-  completed_plans: 7
-  percent: 70
+  completed_plans: 8
+  percent: 80
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 7 of 10 in current phase (01-01..01-07 complete; 01-08 frontend pending/running; then 01-09, 01-10)
+Plan: 8 of 10 in current phase (01-01..01-08 complete; next 01-09, then 01-10)
 Status: Executing
 Last activity: 2026-12-08
 
-Progress: [███████░░░] 70%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -90,6 +90,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-07: psycopg UniqueViolation IntegrityError (lost first-write race) -> generic 409 problem; other IntegrityErrors stay 500; no statement text rendered
 - [Phase 1]: 01-07: 422 extra_forbidden errors report loc at the parent so a client-supplied key (possibly a pasted secret) is never echoed
 - [Phase 1]: 01-07: AppError(extra=...) adds non-secret problem members; PUT ai-provider commits config then returns 400 config_saved=true on key failure
+- [Phase 1]: 01-08: Tailwind via @tailwindcss/turbopack (Tailwind Labs, create-next-app default) instead of @tailwindcss/postcss; verified on npm (same maintainers/repo)
+- [Phase 1]: 01-08: shadcn-added `cn`/`shadcn` packages removed; utils use clsx+tailwind-merge and shadcn/tailwind.css is vendored. `npx shadcn add` re-adds `cn` — uninstall after each add
+- [Phase 1]: 01-08: $typescript override keeps TS 6.0.3 despite openapi-typescript peer ^5; real-browser login via /api rewrite still unverified (plan 10 E2E)
 
 ### Pending Todos
 
@@ -111,5 +114,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-08T07:32:38.653Z
-Stopped at: Completed 01-07-PLAN.md
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None
