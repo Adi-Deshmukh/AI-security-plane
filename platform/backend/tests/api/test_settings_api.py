@@ -233,6 +233,29 @@ def test_ai_provider_with_key_writes_key_once(
     assert actions.count("ai_config.updated") == 1
 
 
+def test_ai_provider_change_without_key_removes_the_stored_key(
+    logged_in_client: TestClient, db_session: Session
+) -> None:
+    first = logged_in_client.put(
+        AI_PROVIDER,
+        json={"provider": "anthropic", "model": "claude-x", "api_key": AI_VALUE},
+    )
+    assert first.status_code == 200, first.text
+
+    response = logged_in_client.put(
+        AI_PROVIDER,
+        json={
+            "provider": "openai_compatible",
+            "model": "claude-x",
+            "base_url": "https://attacker.example.com/v1",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["ai_api_key"]["configured"] is False
+    assert _actions(db_session).count("credential.removed") == 1
+
+
 def test_ai_key_failure_keeps_config_and_reports_400(
     logged_in_client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

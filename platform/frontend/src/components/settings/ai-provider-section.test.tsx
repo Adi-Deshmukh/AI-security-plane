@@ -142,6 +142,56 @@ describe("AIProviderSection", () => {
     expect(JSON.parse(api.writes()[0].body).api_key).toBeNull();
   });
 
+  it("rejects a base URL with a query string client-side (BE-WR-04)", async () => {
+    const api = fakeSettingsApi(COMPATIBLE);
+    renderWithClient(<SettingsView />);
+    const card = await aiCard();
+    await userEvent.clear(card.getByLabelText("Base URL"));
+    await userEvent.type(card.getByLabelText("Base URL"), "https://llm.example.test/v1?key=abc");
+    await userEvent.click(card.getByRole("button", { name: "Save AI settings" }));
+    expect(
+      card.getByText("Remove the query string. Put API keys in the API key field."),
+    ).toBeInTheDocument();
+    expect(api.writes()).toEqual([]);
+  });
+
+  it("warns before and reports after a destination change removes the stored key (BE-WR-03)", async () => {
+    const api = fakeSettingsApi(
+      overview({ ai_api_key: { kind: "ai_api_key", ...CONFIGURED_OK }, ai_provider: COMPATIBLE.ai_provider }),
+    );
+    renderWithClient(<SettingsView />);
+    const card = await aiCard();
+    const warning = "Changing the provider or base URL removes the stored API key unless you enter it again.";
+    expect(card.queryByText(warning)).toBeNull();
+
+    await userEvent.clear(card.getByLabelText("Base URL"));
+    await userEvent.type(card.getByLabelText("Base URL"), "https://other.example.test/v1");
+    expect(card.getByText(warning)).toBeInTheDocument();
+    await userEvent.click(card.getByRole("button", { name: "Save AI settings" }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "AI settings saved. AI API key removed because the provider or base URL changed.",
+      ),
+    );
+    expect(JSON.parse(api.writes()[0].body).api_key).toBeNull();
+  });
+
+  it("does not warn when a new key is entered with the destination change", async () => {
+    fakeSettingsApi(
+      overview({ ai_api_key: { kind: "ai_api_key", ...CONFIGURED_OK }, ai_provider: COMPATIBLE.ai_provider }),
+    );
+    renderWithClient(<SettingsView />);
+    const card = await aiCard();
+    await userEvent.clear(card.getByLabelText("Base URL"));
+    await userEvent.type(card.getByLabelText("Base URL"), "https://other.example.test/v1");
+    await userEvent.type(card.getByLabelText("API key"), KEY_CANARY);
+    await userEvent.click(card.getByRole("button", { name: "Save AI settings" }));
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("AI settings saved. AI API key replaced."),
+    );
+  });
+
   it("replacing a configured key toasts the replaced copy", async () => {
     fakeSettingsApi(
       overview({ ai_api_key: { kind: "ai_api_key", ...CONFIGURED_OK }, ai_provider: COMPATIBLE.ai_provider }),

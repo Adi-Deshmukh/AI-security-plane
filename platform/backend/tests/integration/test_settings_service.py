@@ -440,18 +440,106 @@ def test_ai_update_with_key_saves_both_and_audits_once_each(
 def test_ai_update_without_key_leaves_key_untouched(
     db_session: Session, scope: Scope, settings: Settings, api_key: str | None
 ) -> None:
-    credentials = CredentialService(db_session, settings)
-    credentials.put(scope, "ai_api_key", SecretStr(AI_CANARY))
+    service = AIProviderService(db_session, settings)
+    service.update(scope, _ai_update(api_key=AI_CANARY))
     before = _credential_row(db_session, scope.organization_id, "ai_api_key")
     assert before is not None
     snapshot = (before.nonce, before.ciphertext)
 
-    result = AIProviderService(db_session, settings).update(scope, _ai_update(api_key=api_key))
+    # Same destination (provider + base_url); only the model changes.
+    result = service.update(scope, _ai_update(model="claude-y", api_key=api_key))
     assert result.key_status == "unchanged"
     after = _credential_row(db_session, scope.organization_id, "ai_api_key")
     assert after is not None
     assert (after.nonce, after.ciphertext) == snapshot
-    assert [e.action for e in _audits(db_session)] == ["credential.set", "ai_config.updated"]
+    assert [e.action for e in _audits(db_session)] == [
+        "ai_config.updated",
+        "credential.set",
+        "ai_config.updated",
+    ]
+
+
+# --- BE-WR-03: the stored AI key is bound to its destination ----------------------------------
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"provider": "openai"},
+        {"provider": "openai_compatible", "base_url": "https://attacker.example.com/v1"},
+        {"base_url": "https://proxy.example.com/v1"},
+    ],
+)
+@pytest.mark.parametrize("api_key", [None, "", "   "])
+def test_ai_destination_change_without_key_removes_stored_key(
+    db_session: Session,
+    scope: Scope,
+    settings: Settings,
+    change: dict[str, Any],
+    api_key: str | None,
+) -> None:
+    service = AIProviderService(db_session, settings)
+    service.update(scope, _ai_update(api_key=AI_CANARY))
+
+    result = service.update(scope, _ai_update(api_key=api_key, **change))
+
+    assert result.key_status == "removed"
+    assert _credential_row(db_session, scope.organization_id, "ai_api_key") is None
+    assert CredentialService(db_session, settings).metadata(scope, "ai_api_key").configured is False
+    assert [e.action for e in _audits(db_session)][-2:] == [
+        "ai_config.updated",
+        "credential.removed",
+    ]
+    removed = _audits(db_session, AuditAction.CREDENTIAL_REMOVED)[-1]
+    assert removed.metadata_ == {"kind": "ai_api_key", "reason": "ai_destination_changed"}
+    assert removed.target_id == "ai_api_key"
+    assert AI_CANARY not in _all_text_of(db_session, "audit_events")
+
+
+def test_ai_destination_change_with_new_key_replaces_it(
+    db_session: Session, scope: Scope, settings: Settings
+) -> None:
+    service = AIProviderService(db_session, settings)
+    service.update(scope, _ai_update(api_key=AI_CANARY))
+
+    result = service.update(
+        scope,
+        _ai_update(
+            provider="openai_compatible",
+            base_url="https://proxy.example.com/v1",
+            api_key="sk-CANARY_settings_ai_key_second_0000",
+        ),
+    )
+
+    assert result.key_status == "saved"
+    assert CredentialService(db_session, settings).reveal_for_internal_use(
+        scope, "ai_api_key"
+    ).get_secret_value() == ("sk-CANARY_settings_ai_key_second_0000")
+    assert _audits(db_session, AuditAction.CREDENTIAL_REMOVED) == []
+
+
+def test_ai_first_config_without_key_removes_an_unbound_key(
+    db_session: Session, scope: Scope, settings: Settings
+) -> None:
+    # A key stored before any provider config has never been bound to a destination.
+    CredentialService(db_session, settings).put(scope, "ai_api_key", SecretStr(AI_CANARY))
+
+    result = AIProviderService(db_session, settings).update(scope, _ai_update())
+
+    assert result.key_status == "removed"
+    assert _credential_row(db_session, scope.organization_id, "ai_api_key") is None
+
+
+def test_ai_destination_change_without_stored_key_is_unchanged(
+    db_session: Session, scope: Scope, settings: Settings
+) -> None:
+    service = AIProviderService(db_session, settings)
+    service.update(scope, _ai_update())
+
+    result = service.update(scope, _ai_update(provider="openai"))
+
+    assert result.key_status == "unchanged"
+    assert _audits(db_session, AuditAction.CREDENTIAL_REMOVED) == []
 
 
 def test_ai_update_upserts_single_row(

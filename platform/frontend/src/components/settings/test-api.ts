@@ -55,12 +55,18 @@ export function fakeSettingsApi(
     }
     if (method === "PUT" && path === "/api/v1/settings/ai-provider") {
       const parsed = JSON.parse(body) as { provider: never; model: string; base_url: string | null; api_key: string | null };
+      // Mirrors the backend (BE-WR-03): a new destination without a new key drops the stored key.
+      const previous = state.ai_provider;
+      const destinationChanged =
+        previous === null || previous.provider !== parsed.provider || previous.base_url !== parsed.base_url;
       state = {
         ...state,
         ai_provider: { provider: parsed.provider, model: parsed.model, base_url: parsed.base_url, updated_at: NOW },
         ...(parsed.api_key
           ? { ai_api_key: { kind: "ai_api_key" as const, configured: true, status: "ok" as const, updated_at: NOW } }
-          : {}),
+          : destinationChanged
+            ? { ai_api_key: { kind: "ai_api_key" as const, configured: false, status: null, updated_at: null } }
+            : {}),
       };
       return jsonResponse(state);
     }

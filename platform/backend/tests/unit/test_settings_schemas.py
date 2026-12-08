@@ -98,6 +98,10 @@ def test_openai_compatible_requires_base_url() -> None:
         "http://[::1]:8080/v1",
         "https://api.example.com/v1",
         "HTTPS://API.EXAMPLE.COM/v1",
+        "https://localhost:8443/v1",
+        "https://127.0.0.1:8443/v1",
+        "https://[::1]/v1",
+        "https://8.8.8.8/v1",
     ],
 )
 def test_accepted_base_urls(url: str) -> None:
@@ -123,6 +127,30 @@ def test_accepted_base_urls(url: str) -> None:
         "https://host.example.com:99999",
         "localhost:11434",
         "",
+        # BE-WR-04: query strings (a key-in-URL would be stored and echoed in plaintext).
+        "https://generativelanguage.example.com/v1?key=AIzaSyA-not-a-real-key-0123456789abcd",
+        "https://api.example.com/v1?",
+        "https://api.example.com/v1?x=1",
+        "http://localhost:11434/v1?token=abc",
+        # BE-WR-03: private, link-local, metadata, shared and unspecified IP literals.
+        "https://169.254.169.254/latest/meta-data",
+        "https://169.254.169.254./",
+        "https://10.0.0.5/v1",
+        "https://172.16.0.1/v1",
+        "https://192.168.1.10/v1",
+        "https://100.100.100.200/v1",
+        "https://0.0.0.0/v1",
+        "https://[::]/v1",
+        "https://[fe80::1]/v1",
+        "https://[fd00:ec2::254]/v1",
+        "https://[::ffff:169.254.169.254]/v1",
+        "https://[::ffff:10.0.0.1]/v1",
+        "https://224.0.0.1/v1",
+        # Non-canonical numeric hosts that resolvers turn into IP addresses.
+        "https://2852039166/v1",
+        "https://0xa9.0xfe.0xa9.0xfe/v1",
+        "https://0251.0376.0251.0376/v1",
+        "https://169.254.43518/v1",
     ],
 )
 def test_rejected_base_urls(url: str) -> None:
