@@ -156,7 +156,7 @@
 | PIPE-04 | Phase 2 | Pending |
 | SCAN-01 | Phase 3 | Pending |
 | SCAN-02 | Phase 3 | Pending |
-| SCAN-03 | Phase 3 | Pending |
+| SCAN-03 | Phase 3 | Pending (fully planned incl. cancellation, operator decision 2026-12-08: 03-01, 03-05, 03-07, 03-08, 03-09, 03-11) |
 | SCAN-04 | Phase 3 | Pending |
 | FIND-01 | Phase 3 | Pending |
 | FIND-02 | Phase 3 | Pending |
