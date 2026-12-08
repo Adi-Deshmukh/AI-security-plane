@@ -29,12 +29,12 @@
 
 ### Settings & Secrets
 
-- [ ] **SET-01**: Operator can save a GitHub personal access token; it is encrypted at rest (AES-256-GCM, versioned key ring, row-bound associated data)
-- [ ] **SET-02**: Operator can choose an AI provider, enter its API key, model name and (where applicable) base URL; the API key is encrypted at rest
-- [ ] **SET-03**: Operator can configure basic scanning preferences (minimum severity, enabled scanner categories, excluded path globs, max file size)
-- [ ] **SET-04**: Settings API never returns stored secret values — only metadata (configured yes/no, last updated); submitting an empty secret field leaves the stored secret unchanged; replacing and removing a secret are explicit actions
+- [x] **SET-01**: Operator can save a GitHub personal access token; it is encrypted at rest (AES-256-GCM, versioned key ring, row-bound associated data)
+- [x] **SET-02**: Operator can choose an AI provider, enter its API key, model name and (where applicable) base URL; the API key is encrypted at rest
+- [x] **SET-03**: Operator can configure basic scanning preferences (minimum severity, enabled scanner categories, excluded path globs, max file size)
+- [x] **SET-04**: Settings API never returns stored secret values — only metadata (configured yes/no, last updated); submitting an empty secret field leaves the stored secret unchanged; replacing and removing a secret are explicit actions
 - [ ] **SET-05**: Stored secrets never appear in API responses, logs, error messages or the browser DOM (verified by a canary-secret test)
-- [ ] **SET-06**: If a stored secret can no longer be decrypted (key lost/rotated), the settings page shows a "re-enter required" state instead of failing
+- [x] **SET-06**: If a stored secret can no longer be decrypted (key lost/rotated), the settings page shows a "re-enter required" state instead of failing
 - [x] **SET-07**: Credential create/replace/remove operations and logins are recorded in an append-only audit log
 
 ### Web Application Shell
@@ -134,12 +134,12 @@
 | AUTH-06 | Phase 1 | Pending |
 | AUTH-07 | Phase 1 | Complete |
 | AUTH-08 | Phase 1 | Complete |
-| SET-01 | Phase 1 | Pending |
-| SET-02 | Phase 1 | Pending |
-| SET-03 | Phase 1 | Pending |
-| SET-04 | Phase 1 | Pending |
+| SET-01 | Phase 1 | Complete |
+| SET-02 | Phase 1 | Complete |
+| SET-03 | Phase 1 | Complete |
+| SET-04 | Phase 1 | Complete |
 | SET-05 | Phase 1 | Pending |
-| SET-06 | Phase 1 | Pending |
+| SET-06 | Phase 1 | Complete |
 | SET-07 | Phase 1 | Complete |
 | UI-01 | Phase 1 | Pending |
 | UI-02 | Phase 1 | Pending |
