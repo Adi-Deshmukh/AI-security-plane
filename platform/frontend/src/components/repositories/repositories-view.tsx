@@ -37,6 +37,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   type RepositoryOut,
   repositoryErrorMessage,
+  syncOutcome,
   useRemoveRepository,
   useRepositories,
   useSyncRepository,
@@ -148,7 +149,11 @@ function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
 
   const handleSync = () => {
     sync.mutate(repo.id, {
-      onSuccess: () => toast.success(`Synced ${repo.full_name}.`),
+      onSuccess: (updated) => {
+        const outcome = syncOutcome(updated);
+        if (outcome.ok) toast.success(outcome.message);
+        else toast.error(outcome.message);
+      },
       onError: (err) => toast.error(repositoryErrorMessage(err, `Couldn't sync ${repo.full_name}.`)),
     });
   };

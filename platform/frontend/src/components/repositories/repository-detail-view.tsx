@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   repositoryErrorMessage,
+  syncOutcome,
   useRepository,
   useSyncRepository,
 } from "@/lib/api/repositories";
@@ -68,7 +69,11 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
 
   const handleSync = () => {
     sync.mutate(repo.id, {
-      onSuccess: () => toast.success(`Synced ${repo.full_name}.`),
+      onSuccess: (updated) => {
+        const outcome = syncOutcome(updated);
+        if (outcome.ok) toast.success(outcome.message);
+        else toast.error(outcome.message);
+      },
       onError: (err) => toast.error(repositoryErrorMessage(err, "Couldn't sync repository.")),
     });
   };

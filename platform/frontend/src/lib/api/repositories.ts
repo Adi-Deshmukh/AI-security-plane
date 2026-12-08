@@ -122,6 +122,30 @@ export function useRemoveRepository() {
   });
 }
 
+const SYNC_FAILURE_COPY: Record<Exclude<ConnectionStatusName, "connected">, string> = {
+  token_missing: "no GitHub token is configured. Save one in Settings.",
+  token_invalid: "GitHub rejected the token (invalid or expired). Replace it in Settings.",
+  access_denied: "GitHub denied access to this repository with the configured token.",
+  not_found: "the repository was not found on GitHub (deleted, renamed or no longer visible).",
+  error: "the stored GitHub token could not be used. Re-enter it in Settings.",
+};
+
+export type SyncOutcome = { ok: true; message: string } | { ok: false; message: string };
+
+/**
+ * A sync request can succeed (HTTP 200) while recording a failure state. Only a `connected`
+ * result is reported as success (WR-10); every other status is named in plain words.
+ */
+export function syncOutcome(repo: Pick<RepositoryOut, "full_name" | "connection_status">): SyncOutcome {
+  if (repo.connection_status === "connected") {
+    return { ok: true, message: `Synced ${repo.full_name}.` };
+  }
+  return {
+    ok: false,
+    message: `Sync of ${repo.full_name} did not succeed: ${SYNC_FAILURE_COPY[repo.connection_status]}`,
+  };
+}
+
 export function repositoryErrorMessage(error: unknown, fallback = "Operation failed."): string {
   if (error instanceof ApiError && error.status === 403 && error.problem?.type?.endsWith("origin-rejected")) {
     return SESSION_EXPIRED_COPY;
