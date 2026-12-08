@@ -5,7 +5,7 @@ import json
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from aiscp.core.config import load_settings
 from aiscp.core.errors import (
@@ -29,6 +29,12 @@ class Item(BaseModel):
     count: int
 
 
+class StrictItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+
+
 @pytest.fixture
 def app(valid_env: dict[str, str]) -> FastAPI:
     application = create_app(load_settings())
@@ -48,6 +54,14 @@ def app(valid_env: dict[str, str]) -> FastAPI:
     @application.post("/t/items")
     def _items(item: Item) -> dict[str, int]:
         return {"count": item.count}
+
+    @application.post("/t/strict-items")
+    def _strict_items(item: StrictItem) -> dict[str, int]:
+        return {"count": item.count}
+
+    @application.get("/t/with-extra")
+    def _with_extra() -> None:
+        raise BadRequestError("Partly saved.", extra={"config_saved": True})
 
     return application
 
@@ -181,3 +195,26 @@ def test_app_error_default_detail_and_headers() -> None:
     error = ForbiddenError(headers={"X-Extra": "1"})
     assert error.detail == ForbiddenError.title
     assert error.headers == {"X-Extra": "1"}
+
+
+def test_extra_field_key_is_not_echoed(client: TestClient) -> None:
+    response = client.post("/t/strict-items", json={"count": 1, CANARY: "x"})
+    assert response.status_code == 422
+    assert CANARY not in response.text
+    body = response.json()
+    assert body["errors"] == [{"loc": ["body"], "msg": "Extra inputs are not permitted"}]
+
+
+def test_app_error_extra_members_are_rendered(client: TestClient) -> None:
+    response = client.get("/t/with-extra")
+    assert response.status_code == 400
+    body = response.json()
+    assert body["detail"] == "Partly saved."
+    assert body["config_saved"] is True
+    assert set(body) == PROBLEM_KEYS | {"config_saved"}
+
+
+@pytest.mark.parametrize("key", sorted(PROBLEM_KEYS))
+def test_app_error_extra_cannot_override_standard_members(key: str) -> None:
+    with pytest.raises(ValueError, match="standard problem members"):
+        BadRequestError("x", extra={key: "spoofed"})

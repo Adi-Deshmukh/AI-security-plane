@@ -174,12 +174,23 @@ async def _handle_http_exception(request: Request, exc: Exception) -> Response:
     )
 
 
+def _safe_loc(error: Mapping[str, Any]) -> list[Any]:
+    """The error location, minus any element that was taken from the client's input.
+
+    For ``extra_forbidden`` the last ``loc`` element is the unexpected key itself, which is
+    client-supplied text (a user can paste a secret as a key). It is reported at the parent
+    location instead, so a problem document never echoes request content.
+    """
+    loc = list(error.get("loc", ()))
+    if error.get("type") == "extra_forbidden" and loc:
+        loc = loc[:-1]
+    return loc
+
+
 async def _handle_validation_error(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, RequestValidationError):
         return await _handle_unhandled(request, exc)
-    errors = [
-        {"loc": list(err.get("loc", ())), "msg": str(err.get("msg", ""))} for err in exc.errors()
-    ]
+    errors = [{"loc": _safe_loc(err), "msg": str(err.get("msg", ""))} for err in exc.errors()]
     return problem_response(
         422,
         "Validation Failed",
