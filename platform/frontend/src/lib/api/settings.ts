@@ -182,3 +182,8 @@ export function fieldErrorsFrom(error: unknown): Record<string, string> {
   }
   return out;
 }
+
+/** Field-level 422 errors only (drops the body-level `_form` entry). */
+export function fieldOnlyErrors(error: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(fieldErrorsFrom(error)).filter(([key]) => key !== "_form"));
+}
