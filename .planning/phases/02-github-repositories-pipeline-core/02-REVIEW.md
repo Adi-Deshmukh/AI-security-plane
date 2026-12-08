@@ -70,6 +70,8 @@ The migration downgrade also cannot run on any database that has used Phase 2.
 
 ### WR-01: `can_read` / `can_write` reflect the user's repo role, not the PAT's actual capability
 
+**Status:** fixed in 6c1801d (backend + migration 0003) and 57c94ad (UI) — quick task 261208-nos. `can_write` is NULL (unknown) unless a classic/OAuth token's `X-OAuth-Scopes` proves write access.
+
 **File:** `platform/backend/src/aiscp/providers/github/client.py:131-142`
 **Issue:** GitHub's `permissions` object on `/user/repos`, `/repositories/{id}` and `/repos/{o}/{r}` describes the **authenticated user's** role on the repository. It does not describe what the **token** may do. Example: a user with admin rights uses a fine-grained PAT limited to "Contents: read-only" (or with no repository permissions). The response still reports `push: true, admin: true`, so the code stores `can_write=True`. A classic PAT that has only `public_repo` scope is handled the same way. The UI shows a "write" badge, and `repositories.can_write` is the field that later phases are meant to check before Git operations ("Check repository permissions before performing Git operations", CLAUDE.md §5). That check would then be based on false data. The 02-CONTEXT and SUMMARY describe these columns as "permissions", which suggests they are accurate token capabilities.
 **Fix:** Name and document the fields as `user_role_can_*`, or combine them with the token's capability:
@@ -79,6 +81,8 @@ The migration downgrade also cannot run on any database that has used Phase 2.
 At minimum, do not set `can_write=True` for `token_type == "fine_grained"` from role data alone.
 
 ### WR-02: Rate limiting is misreported as access denial / invalid token and persisted
+
+**Status:** fixed in 3775c52 — quick task 261208-nos. `ProviderRateLimitedError` -> 429 problem (`code=github_rate_limited`, `Retry-After` when known); nothing is persisted.
 
 **File:** `platform/backend/src/aiscp/providers/github/client.py:214-225, 243-249`; `platform/backend/src/aiscp/repositories/service.py:385-390`
 **Issue:**
@@ -96,6 +100,8 @@ if response.status_code == 429 or (
 ```
 
 ### WR-03: Sync deletes stored last-commit data on temporary upstream errors
+
+**Status:** fixed in 3775c52 — quick task 261208-nos. A failed commit lookup never overwrites `last_commit_*`; denied contents -> `access_denied`, throttled/unreachable -> 429/502 with the row untouched.
 
 **File:** `platform/backend/src/aiscp/repositories/service.py:271-279, 407, 422-425`; `platform/backend/src/aiscp/providers/github/client.py:372-374`
 **Issue:** `_fetch_latest_commit` catches `ProviderNotFoundError` and `ProviderPermissionError` (which includes the rate limit, see WR-02) and returns `None`. `sync_repository` then writes `last_commit_sha/message/author/at = None` without any condition. One throttled or temporarily failing `/commits` call removes the commit snapshot that later scanning (`last_scanned_sha` versus `last_commit_sha`) will depend on. The response still says the sync succeeded and the status is `connected`.
@@ -147,6 +153,8 @@ Together with WR-02, this makes it realistic to exhaust the PAT's rate limit and
 
 ### WR-09: A non-ASCII stored PAT causes an unhandled 500 on every GitHub endpoint and leaks a character of the secret into logs
 
+**Status:** fixed in 3775c52 — quick task 261208-nos. Header-unsafe tokens are rejected before any request (fixed message, no exception chain) and on save (422).
+
 **File:** `platform/backend/src/aiscp/providers/github/client.py:182-206`
 **Issue:** The Phase 1 credential schema (`settings/schemas.py:57-61`) only strips whitespace and checks the length of the PAT. Phase 2 is the first code that uses the stored value. httpx encodes header values as ASCII, so a PAT containing a non-ASCII character (for example a smart quote added by paste) raises `UnicodeEncodeError` when the request is built. `_request` catches only `httpx.HTTPError`, so validate, discover, add and sync all become generic 500s. `_handle_unhandled` logs `exc_info`, and the exception message contains the offending character of the secret and its position (`can't encode character '’' in position 17`). The redaction processor does not catch this.
 **Fix:**
@@ -154,6 +162,8 @@ Together with WR-02, this makes it realistic to exhaust the PAT's rate limit and
 - Also validate the charset in the `github_pat` write path, so a bad token is rejected when it is saved.
 
 ### WR-10: Sync reports success even when it recorded a failure state
+
+**Status:** fixed in 3775c52 (backend `token_invalid`) and 1614a54 (UI toasts) — quick task 261208-nos.
 
 **File:** `platform/backend/src/aiscp/repositories/service.py:362-396`; `platform/frontend/src/components/repositories/repositories-view.tsx:150-151`; `platform/frontend/src/components/repositories/repository-detail-view.tsx:70-71`
 **Issue:** When the token is missing, undecryptable or rejected (401), or the repository is denied or not found, `sync_repository` returns 200 with the downgraded `connection_status`. The frontend always shows `toast.success("Synced <repo>.")`. A user whose token has expired sees a success toast. The only sign of the problem is an `error` badge, and nothing says the token was rejected (`ProviderAuthError` is collapsed into the generic `ERROR`). This goes against the project rule not to report success when the operation did not succeed.

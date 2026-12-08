@@ -100,6 +100,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-10: e2e.sh/.ps1 own the stack (refuse busy ports, kill process trees, fail if ports stay busy); E2E admin e2e-admin@aiscp.example (.local rejected)
 - [Phase 1]: 01-10: real-browser login via Next /api rewrite verified; aiscp_session cookie HttpOnly+Lax works on http://localhost; SET-05 DOM/response/storage canary passes
 - [Phase 1]: 01-09: AI card is one form ("Save AI settings") sending the optional key in PUT /settings/ai-provider; GitHub card uses Save/Replace token; dashboard AI row Configured only with provider + decryptable key
+- [Quick 261208-nos]: Alembic revision 0003 is now `0003_repository_token_capability` (repositories.can_write nullable = unknown; connection_status adds `token_invalid`). Phase 3's first migration (03-01) must use the next free revision (0004) with down_revision resolved from `alembic heads`
+- [Quick 261208-nos]: `repositories.can_write` is the token's capability: true only when a classic/OAuth token's X-OAuth-Scopes includes `repo` (or `public_repo` on a public repo) and the user's role can push; NULL (unknown) for fine-grained/App tokens. Phase 5 must verify write access when opening a PR and must not treat NULL as write access
+- [Quick 261208-nos]: GitHub rate limits raise `ProviderRateLimitedError` -> 429 problem (`code=github_rate_limited`, Retry-After when known) and never change stored repository state; stored PATs must be visible ASCII (422 on save, rejected before any request)
 
 ### Pending Todos
 
@@ -118,6 +121,7 @@ Recent decisions affecting current work:
 | ID | Task | Findings | Commits | Status |
 |----|------|----------|---------|--------|
 | 261208-n6d | Fix Phase 1 review criticals before Phase 3 | BE-CR-01, BE-WR-06, FE-CR-01, FE-WR-09, BE-WR-03, BE-WR-04 | f22e66e, 94f470a, da717cd, 96e7ce5, b4ec2e7, 86fd6c7 | complete: backend 586, frontend 96, e2e 11/11 smoke + 2/2 Playwright |
+| 261208-nos | Fix Phase 2 review warnings Phase 3 depends on | WR-01, WR-02, WR-03, WR-09, WR-10 | 23e2a02, 6c1801d, 4dc04ab, 57c94ad, ddb128b, 3775c52, e6e1113, 1614a54 | complete: backend 621, frontend 109, e2e 11/11 smoke + 2/2 Playwright; adds migration 0003 (Phase 3 uses 0004); WR-04..08 + IN-* open |
 
 ## Deferred Items
 
