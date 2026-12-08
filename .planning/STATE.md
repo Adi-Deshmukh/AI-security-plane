@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-12-08T07:20:04.308Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-12-08T07:32:38.660Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 10
-  completed_plans: 6
-  percent: 60
+  completed_plans: 7
+  percent: 70
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 6 of 10 in current phase (01-01..01-06 complete; next: 01-07)
-Status: Ready to execute
+Plan: 7 of 10 in current phase (01-01..01-07 complete; 01-08 frontend pending/running; then 01-09, 01-10)
+Status: Executing
 Last activity: 2026-12-08
 
-Progress: [██████░░░░] 60%
+Progress: [███████░░░] 70%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [██████░░░░] 60%
 | Phase 01 P04 | 45min | 2 tasks | 9 files |
 | Phase 01 P06 | 35min | 2 tasks | 8 files |
 | Phase 01 P05 | 17min | 3 tasks | 20 files |
+| Phase 01 P07 | 25min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-05: route enumeration walks FastAPI's router tree via fastapi.routing.iter_route_contexts (FastAPI >=0.137 nests _IncludedRouter in app.routes); new public routes go in PUBLIC
 - [Phase 1]: 01-05: a present Origin header is authoritative; Referer used only when Origin is absent/empty; multiple concurrent sessions per user allowed
 - [Phase 1]: 01-05: create_db_engine sets connect_timeout=5s; API get_db override mirrors production commit/rollback so commit-before-raise is proven
+- [Phase 1]: 01-07: psycopg UniqueViolation IntegrityError (lost first-write race) -> generic 409 problem; other IntegrityErrors stay 500; no statement text rendered
+- [Phase 1]: 01-07: 422 extra_forbidden errors report loc at the parent so a client-supplied key (possibly a pasted secret) is never echoed
+- [Phase 1]: 01-07: AppError(extra=...) adds non-secret problem members; PUT ai-provider commits config then returns 400 config_saved=true on key failure
 
 ### Pending Todos
 
@@ -94,7 +98,7 @@ None yet.
 ### Blockers/Concerns
 
 - Docker Desktop installation in progress (needed for Postgres in Phase 1 and sandbox in Phase 4)
-- Verify in Phase 1: FastAPI 422 `input` echo of `SecretStr`; `__Host-` cookie on http://localhost (Postgres 18 volume path verified in 01-01: `/var/lib/postgresql`, PGDATA `/var/lib/postgresql/18/docker`; migrations run against it in 01-03)
+- Verify in Phase 1: ~~FastAPI 422 `input` echo of `SecretStr`~~ (verified by 01-07 canary test); `__Host-` cookie on http://localhost (Postgres 18 volume path verified in 01-01: `/var/lib/postgresql`, PGDATA `/var/lib/postgresql/18/docker`; migrations run against it in 01-03)
 - Verify in Phase 2: SSE buffering through Next.js rewrites; Celery/billiard support for Python 3.14
 - Verify in Phase 4: Docker CLI timeout leaving containers running
 
@@ -106,6 +110,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T07:19:52.937Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-12-08T07:32:38.653Z
+Stopped at: Completed 01-07-PLAN.md
 Resume file: None

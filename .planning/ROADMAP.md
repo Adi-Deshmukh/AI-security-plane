@@ -37,7 +37,7 @@ Plans:
 - [x] 01-04-PLAN.md — Identity services: argon2id, lockout, sessions, CSRF tokens, create-admin CLI (W3)
 - [x] 01-06-PLAN.md — SecretBox AES-GCM + write-only settings services (W3)
 - [x] 01-05-PLAN.md — Auth/health HTTP API, Origin + CSRF, deny-by-default route test (W4)
-- [ ] 01-07-PLAN.md — Settings API + canary-secret test (W5)
+- [x] 01-07-PLAN.md — Settings API + canary-secret test (W5)
 - [ ] 01-08-PLAN.md — Next.js shell: login, sidebar, health dashboard, placeholders, frontend gates (W5)
 - [ ] 01-09-PLAN.md — Settings page + dashboard configuration card (W6)
 - [ ] 01-10-PLAN.md — Full-stack e2e (proxy smoke + Playwright DOM canary), ADRs 0001-0005, operator walkthrough (W7)
@@ -104,7 +104,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Application Foundation | 6/10 | In Progress|  |
+| 1. Application Foundation | 7/10 | In Progress|  |
 | 2. GitHub Repositories & Pipeline Core | 0/TBD | Not started | - |
 | 3. Scanning & Findings Dashboard | 0/TBD | Not started | - |
 | 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |

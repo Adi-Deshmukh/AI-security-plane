@@ -138,7 +138,7 @@
 | SET-02 | Phase 1 | Complete |
 | SET-03 | Phase 1 | Complete |
 | SET-04 | Phase 1 | Complete |
-| SET-05 | Phase 1 | Pending |
+| SET-05 | Phase 1 | Partial (API/errors/logs/DB verified in 01-07; browser DOM in 01-10 E2E) |
 | SET-06 | Phase 1 | Complete |
 | SET-07 | Phase 1 | Complete |
 | UI-01 | Phase 1 | Pending |
