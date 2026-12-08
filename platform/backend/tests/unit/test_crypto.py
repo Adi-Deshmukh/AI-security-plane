@@ -114,8 +114,9 @@ def test_unknown_key_id_is_undecryptable_not_keyerror(box: SecretBox) -> None:
     with pytest.raises(UndecryptableError) as excinfo:
         box.decrypt(Sealed("k9", sealed.nonce, sealed.ciphertext), _aad())
     assert not isinstance(excinfo.value, KeyError)
+    # No KeyError (which would carry the requested key id lookup) chained or shown.
     assert excinfo.value.__cause__ is None
-    assert excinfo.value.__suppress_context__
+    assert excinfo.value.__context__ is None or excinfo.value.__suppress_context__
 
 
 def test_wrong_key_material_is_undecryptable(k1: bytes) -> None:
@@ -145,7 +146,8 @@ def test_reprs_leak_no_key_or_plaintext(k1: bytes, box: SecretBox) -> None:
     with pytest.raises(UndecryptableError) as excinfo:
         box.decrypt(Sealed("k1", sealed.nonce, _flip(sealed.ciphertext)), _aad())
 
-    texts = [str(box), repr(box), str(sealed), repr(sealed), str(excinfo.value), repr(excinfo.value)]
+    error = excinfo.value
+    texts = [str(box), repr(box), str(sealed), repr(sealed), str(error), repr(error)]
     forbidden = [
         CANARY,
         k1.hex(),
