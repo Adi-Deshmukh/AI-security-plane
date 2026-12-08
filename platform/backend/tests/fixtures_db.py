@@ -117,4 +117,3 @@ def db_session(_db_engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def default_org_id() -> uuid.UUID:
     return DEFAULT_ORGANIZATION_ID
-
