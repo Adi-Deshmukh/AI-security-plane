@@ -257,3 +257,64 @@ def test_lock_helper_propagates_child_exit_code() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
     )
     assert result.returncode == 3, result.stderr
+
+
+def test_0003_resets_role_derived_can_write_to_unknown(
+    migrated_database: str, raw_engine: Engine
+) -> None:
+    """WR-01: rows written by Phase 2 stored the user's role as ``can_write``.
+
+    Upgrading must turn a role-derived ``true`` into NULL (unknown), keep ``false``, accept the
+    new ``token_invalid`` status, and the downgrade must still succeed with such rows present.
+    """
+    run_alembic(migrated_database, "downgrade", "0002")
+    ids = {True: uuid.uuid7(), False: uuid.uuid7()}
+    try:
+        with raw_engine.begin() as conn:
+            for can_write, row_id in ids.items():
+                conn.execute(
+                    text(
+                        "INSERT INTO repositories (id, organization_id, provider, provider_repo_id,"
+                        " owner, name, full_name, clone_url, default_branch, connection_status,"
+                        " can_read, can_write) VALUES (:id, :org, 'github', :rid, 'acme', :name,"
+                        " :full, :clone, 'main', 'connected', true, :cw)"
+                    ),
+                    {
+                        "id": row_id,
+                        "org": DEFAULT_ORGANIZATION_ID,
+                        "rid": 900000 + int(can_write),
+                        "name": f"m{int(can_write)}",
+                        "full": f"acme/m{int(can_write)}",
+                        "clone": f"https://github.com/acme/m{int(can_write)}.git",
+                        "cw": can_write,
+                    },
+                )
+        run_alembic(migrated_database, "upgrade", "head")
+        with raw_engine.begin() as conn:
+            values = dict(
+                conn.execute(
+                    text("SELECT id, can_write FROM repositories WHERE id IN (:a, :b)"),
+                    {"a": ids[True], "b": ids[False]},
+                ).all()
+            )
+            assert values[ids[True]] is None
+            assert values[ids[False]] is False
+            conn.execute(
+                text("UPDATE repositories SET connection_status = 'token_invalid' WHERE id = :a"),
+                {"a": ids[True]},
+            )
+        run_alembic(migrated_database, "downgrade", "0002")
+        with raw_engine.begin() as conn:
+            row = conn.execute(
+                text("SELECT can_write, connection_status FROM repositories WHERE id = :a"),
+                {"a": ids[True]},
+            ).one()
+            assert row.can_write is False
+            assert row.connection_status == "error"
+    finally:
+        run_alembic(migrated_database, "upgrade", "head")
+        with raw_engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM repositories WHERE id IN (:a, :b)"),
+                {"a": ids[True], "b": ids[False]},
+            )

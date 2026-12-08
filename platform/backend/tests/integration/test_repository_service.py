@@ -291,3 +291,35 @@ def test_import_rejects_unreadable_repo_and_invalid_token_and_enforces_tenant_sc
         good_service.remove_repository(other_scope, created.id)
     # Prevent unused-import warning for httpx in strict checks
     assert httpx.__name__ == "httpx"
+
+
+def test_unknown_write_capability_is_stored_and_returned_as_none(
+    db_session: Session, svc_settings: Settings, actor_scope: Scope
+) -> None:
+    """WR-01: an unknown token write capability is persisted as NULL, never as ``True``."""
+    CredentialService(db_session, svc_settings).put(
+        actor_scope, "github_pat", SecretStr("github_pat_0123456789abcdef0123456789")
+    )
+    unknown = RemoteRepository(
+        provider="github",
+        provider_repo_id=7001,
+        owner="acme",
+        name="fine",
+        full_name="acme/fine",
+        clone_url="https://github.com/acme/fine.git",
+        html_url="https://github.com/acme/fine",
+        default_branch="main",
+        is_private=True,
+        can_read=True,
+        can_write=None,
+    )
+    service = RepositoryService(db_session, svc_settings, FakeProvider(repos=[unknown]))
+    available = service.list_available_github_repositories(actor_scope)
+    assert available.items[0].can_write is None
+    added = service.add_repository(actor_scope, RepositoryCreate(provider_repo_id=7001))
+    assert added.can_write is None
+    db_session.expire_all()
+    assert service.get_repository(actor_scope, added.id).can_write is None
+    synced = service.sync_repository(actor_scope, added.id)
+    assert synced.can_write is None
+    assert synced.connection_status == "connected"

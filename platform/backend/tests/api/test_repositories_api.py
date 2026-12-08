@@ -195,7 +195,8 @@ def test_repository_discovery_search_import_detail_sync_and_removal(
     assert repo["provider"] == "github"
     assert repo["connection_status"] == "connected"
     assert repo["can_read"] is True
-    assert repo["can_write"] is True
+    # WR-01: fine-grained PAT -> GitHub does not expose the token's write capability.
+    assert repo["can_write"] is None
     assert repo["last_commit"]["sha"] == "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
     assert repo["last_commit"]["message"] == "feat: add repository management"
     assert repo["last_scan_status"] == "not_scanned"

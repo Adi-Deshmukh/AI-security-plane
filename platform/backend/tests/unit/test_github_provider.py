@@ -191,7 +191,10 @@ def test_list_repositories_and_query_filter() -> None:
     all_repos = client.list_repositories(SecretStr("ghp_abc"))
     assert len(all_repos) == 2
     assert all_repos[0].can_read is True
-    assert all_repos[0].can_write is True
+    # WR-01: no X-OAuth-Scopes header -> the token's write capability is unknown, even though
+    # the user's role on the repository allows push.
+    assert all_repos[0].can_write is None
+    # The user's role cannot push, so no token for this user can write.
     assert all_repos[1].can_write is False
 
     filtered = client.list_repositories(SecretStr("ghp_abc"), query="gateway")
@@ -271,3 +274,64 @@ def test_get_latest_commit_and_empty_repo() -> None:
     assert commit.committed_at == datetime(2026, 12, 8, 10, 0, 0, tzinfo=UTC)
 
     assert client.get_latest_commit(SecretStr("ghp_abc"), "acme", "empty", "main") is None
+
+
+def _repo_item(*, private: bool, push: bool) -> dict[str, object]:
+    return {
+        "id": 777,
+        "name": "svc",
+        "full_name": "acme/svc",
+        "owner": {"login": "acme"},
+        "clone_url": "https://github.com/acme/svc.git",
+        "html_url": "https://github.com/acme/svc",
+        "default_branch": "main",
+        "private": private,
+        "permissions": {"pull": True, "push": push, "admin": push},
+    }
+
+
+@pytest.mark.parametrize(
+    ("token", "scopes_header", "private", "push", "expected"),
+    [
+        # Classic PAT: the X-OAuth-Scopes header tells us what the token itself may do.
+        ("ghp_classic", "repo, read:org", True, True, True),
+        ("ghp_classic", "repo", False, True, True),
+        ("ghp_classic", "public_repo", False, True, True),
+        ("ghp_classic", "public_repo", True, True, False),
+        ("ghp_classic", "read:org", False, True, False),
+        ("ghp_classic", "", False, True, False),
+        ("ghp_classic", "repo", True, False, False),
+        # Classic PAT whose response lacks the scopes header: capability unknown.
+        ("ghp_classic", None, True, True, None),
+        # Fine-grained PAT: role says admin/push, but GitHub does not expose the token's
+        # per-repository permissions, so write capability is unknown (never True).
+        ("github_pat_fine", "", True, True, None),
+        ("github_pat_fine", None, True, True, None),
+        ("github_pat_fine", None, True, False, False),
+        # GitHub App user/server tokens: no scopes model, unknown.
+        ("ghu_app", None, True, True, None),
+    ],
+)
+def test_can_write_reflects_token_capability_not_user_role(
+    token: str, scopes_header: str | None, private: bool, push: bool, expected: bool | None
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        headers = {} if scopes_header is None else {"X-OAuth-Scopes": scopes_header}
+        return httpx.Response(200, json=_repo_item(private=private, push=push), headers=headers)
+
+    client = GitHubClient(transport=httpx.MockTransport(handler))
+    by_id = client.get_repository_by_id(SecretStr(token), 777)
+    by_name = client.get_repository_by_name(SecretStr(token), "acme", "svc")
+
+    def list_handler(_request: httpx.Request) -> httpx.Response:
+        headers = {} if scopes_header is None else {"X-OAuth-Scopes": scopes_header}
+        return httpx.Response(200, json=[_repo_item(private=private, push=push)], headers=headers)
+
+    listed = GitHubClient(transport=httpx.MockTransport(list_handler)).list_repositories(
+        SecretStr(token)
+    )
+    assert by_id.can_write is expected
+    assert by_name.can_write is expected
+    assert listed[0].can_write is expected
+    # Visibility to the token means it can read the repository.
+    assert by_id.can_read is True
