@@ -7,7 +7,7 @@ import { decideRedirect } from "@/lib/proxy-logic";
 // The backend is the authority and answers 401 for anything invalid (D-28).
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const target = decideRedirect(pathname, request.cookies.has(SESSION_COOKIE_NAME));
+  const target = decideRedirect(pathname, request.cookies.has(SESSION_COOKIE_NAME), search);
   if (target === null) return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = target;

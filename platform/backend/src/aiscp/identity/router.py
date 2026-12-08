@@ -6,15 +6,14 @@ raising 401/429. It is a single transaction on the request session; no second se
 is created (that would deadlock on the ``FOR UPDATE`` user-row lock).
 """
 
-from datetime import timedelta
 from typing import Final
 
 from fastapi import Request, Response
 
-from aiscp.core.config import Settings
 from aiscp.core.db import DbSession
 from aiscp.core.errors import TooManyRequestsError, UnauthorizedError
 from aiscp.core.routing import protected_router, public_router
+from aiscp.identity.cookies import clear_session_cookie, set_session_cookie
 from aiscp.identity.dependencies import AppSettings, CurrentSession
 from aiscp.identity.schemas import AuthState, CsrfTokenResponse, LoginRequest
 from aiscp.identity.service import AuthService, LoginFailed, LoginLocked, LoginSuccess
@@ -24,10 +23,6 @@ LOCKED_DETAIL: Final = "Too many failed login attempts. Try again later."
 
 public = public_router(prefix="/auth", tags=["auth"])
 protected = protected_router(prefix="/auth", tags=["auth"])
-
-
-def _session_max_age(settings: Settings) -> int:
-    return int(timedelta(days=settings.session_absolute_days).total_seconds())
 
 
 @public.post(
@@ -44,15 +39,7 @@ def login(
     match outcome:
         case LoginSuccess(user=user):
             issued = service.create_session(user)
-            response.set_cookie(
-                settings.session_cookie_name,
-                issued.raw_token,
-                max_age=_session_max_age(settings),
-                path="/",
-                secure=settings.cookie_secure,
-                httponly=True,
-                samesite="lax",
-            )
+            set_session_cookie(response, settings, issued.raw_token)
             return AuthState(email=user.email, csrf_token=issued.csrf_token)
         case LoginFailed():
             db.commit()
@@ -64,17 +51,15 @@ def login(
 
 @protected.post("/logout", status_code=204, response_class=Response)
 def logout(request: Request, db: DbSession, settings: AppSettings, _: CurrentSession) -> Response:
-    """Delete the server-side session and clear the cookie."""
+    """Delete the server-side session and clear the cookie.
+
+    With a dead session ``require_session`` answers 401 and clears the cookie itself, so logout
+    never leaves a stale cookie behind (review FE-CR-01).
+    """
     token = request.cookies.get(settings.session_cookie_name, "")
     AuthService(db, settings).logout(token)
     response = Response(status_code=204)
-    response.delete_cookie(
-        settings.session_cookie_name,
-        path="/",
-        secure=settings.cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
+    clear_session_cookie(response, settings)
     return response
 
 

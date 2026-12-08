@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 
 import { getCsrfToken, setCsrfToken } from "@/lib/auth";
 import { hardRedirect } from "@/lib/navigation";
+import { EXPIRED_REASON_QUERY } from "@/lib/proxy-logic";
 import { queryClient } from "@/lib/query-client";
 
 import { problemFrom } from "./problem";
@@ -10,7 +11,11 @@ import type { paths } from "./schema";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const LOGIN_PATH = "/api/v1/auth/login";
 
-/** Handles a 401: drop all cached data and the CSRF token, then go to /login. */
+/**
+ * Handles a 401: drop all cached data and the CSRF token, then go to /login.
+ * `reason=expired` tells the proxy to show the login form even if a (dead) session cookie is
+ * still present, so a rejected session can never bounce between /login and / (FE-CR-01).
+ */
 export function handleUnauthorized(requestPath: string): void {
   if (requestPath === LOGIN_PATH) return;
   if (typeof window === "undefined") return;
@@ -18,7 +23,7 @@ export function handleUnauthorized(requestPath: string): void {
   setCsrfToken(null);
   queryClient.clear();
   const here = window.location.pathname + window.location.search;
-  hardRedirect(`/login?next=${encodeURIComponent(here)}`);
+  hardRedirect(`/login?${EXPIRED_REASON_QUERY}&next=${encodeURIComponent(here)}`);
 }
 
 export const sessionMiddleware: Middleware = {

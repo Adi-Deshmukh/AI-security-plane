@@ -14,6 +14,7 @@ from aiscp.core.config import Settings
 from aiscp.core.db import DbSession
 from aiscp.core.errors import ForbiddenError, UnauthorizedError
 from aiscp.core.scope import Scope
+from aiscp.identity.cookies import session_cookie_clearing_headers
 from aiscp.identity.service import AuthService, ResolvedSession
 from aiscp.identity.tokens import csrf_matches
 
@@ -33,15 +34,19 @@ def require_session(
     db: DbSession,
     settings: Annotated[Settings, Depends(app_settings)],
 ) -> ResolvedSession:
-    """Resolve the session cookie or raise 401. Slides the idle expiry of a live session."""
+    """Resolve the session cookie or raise 401. Slides the idle expiry of a live session.
+
+    Every 401 clears the session cookie (review FE-CR-01): a dead cookie left in the browser would
+    otherwise keep the frontend's optimistic "cookie present" redirect away from the login form.
+    """
     token = request.cookies.get(settings.session_cookie_name)
     if not token:
-        raise UnauthorizedError
+        raise UnauthorizedError(headers=session_cookie_clearing_headers(settings))
     resolved = AuthService(db, settings).resolve_session(token)
     if resolved is None:
         # Persist the deletion of an expired session before the error rolls the request back.
         db.commit()
-        raise UnauthorizedError
+        raise UnauthorizedError(headers=session_cookie_clearing_headers(settings))
     request.state.auth = resolved
     return resolved
 

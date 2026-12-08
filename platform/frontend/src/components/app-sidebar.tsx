@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -32,7 +32,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api/client";
 import { setCsrfToken } from "@/lib/auth";
-import { queryClient } from "@/lib/query-client";
+import { hardRedirect } from "@/lib/navigation";
 
 interface NavItem {
   href: string;
@@ -88,24 +88,30 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
 
 export function AppSidebar({ email }: { email: string }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function logout() {
     setLoggingOut(true);
     try {
       const { response } = await api.POST("/api/v1/auth/logout");
-      // 401 means the session is already gone: the end state is the same.
-      if (!response.ok && response.status !== 401) {
-        toast.error("Couldn't log out. Try again.");
+      if (response.status === 401) {
+        // The session was already gone; the API client's 401 handler has cleared the cookie-backed
+        // state and is navigating to /login?reason=expired. Keep the button disabled meanwhile.
+        setCsrfToken(null);
         return;
       }
+      if (!response.ok) {
+        toast.error("Couldn't log out. Try again.");
+        setLoggingOut(false);
+        return;
+      }
+      // Navigate first (FE-WR-09). Clearing the query cache here would refetch /auth/me from the
+      // still-mounted authenticated layout and race the navigation; the full page load drops all
+      // in-memory state anyway.
       setCsrfToken(null);
-      queryClient.clear();
-      router.replace("/login");
+      hardRedirect("/login");
     } catch {
       toast.error("Can't reach the server. Check that the backend is running, then try again.");
-    } finally {
       setLoggingOut(false);
     }
   }
