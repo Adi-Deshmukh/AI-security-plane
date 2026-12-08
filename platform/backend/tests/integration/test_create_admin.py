@@ -1,6 +1,11 @@
 """Admin bootstrap service and the ``aiscp create-admin`` CLI on real PostgreSQL."""
 
 import getpass
+import io
+import os
+import re
+import subprocess
+import sys
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -189,7 +194,16 @@ def test_cli_has_no_password_option(capsys: pytest.CaptureFixture[str]) -> None:
     assert help_exit.value.code == 0
     help_text = capsys.readouterr().out
     assert "--email" in help_text
-    assert "--password" not in help_text
+    assert "--password-stdin" in help_text
+    assert re.search(r"--password(?!-stdin)", help_text) is None
+
+
+def test_cli_rejects_abbreviated_password_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    """argparse prefix matching must not turn ``--password X`` into ``--password-stdin``."""
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["create-admin", "--email", "a@b.example", "--password"])
+    assert excinfo.value.code == 2
+    capsys.readouterr()
 
 
 def test_cli_requires_email(capsys: pytest.CaptureFixture[str]) -> None:
@@ -201,3 +215,121 @@ def test_cli_requires_email(capsys: pytest.CaptureFixture[str]) -> None:
 def test_admin_bootstrap_lock_key_differs_from_test_db_lock_key() -> None:
     # A shared key would make create_admin block forever on the lock held by the test session.
     assert ADMIN_BOOTSTRAP_LOCK_KEY != TEST_DB_LOCK_KEY
+
+
+# --- CLI --password-stdin -------------------------------------------------------------------
+
+
+def _stdin(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    def no_getpass(prompt: str = "Password: ", stream: Any = None) -> str:
+        raise AssertionError("getpass must not be used with --password-stdin")
+
+    monkeypatch.setattr(getpass, "getpass", no_getpass)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(text))
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", ""])
+def test_cli_password_stdin_creates_admin(
+    cli_db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    ending: str,
+) -> None:
+    _stdin(monkeypatch, PASSWORD + ending)
+
+    code = cli.main(["create-admin", "--email", "a@b.example", "--password-stdin"])
+
+    out, err = capsys.readouterr()
+    assert code == 0
+    assert out.strip() == "Admin created: a@b.example"
+    assert PASSWORD not in out + err
+    user = cli_db.scalars(select(User)).one()
+    assert verify_password(user.password_hash, PASSWORD)
+
+
+def test_cli_password_stdin_reads_only_the_first_line(
+    cli_db: Session, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _stdin(monkeypatch, PASSWORD + "\nsecond-line-ignored\n")
+
+    code = cli.main(["create-admin", "--email", "a@b.example", "--password-stdin"])
+
+    capsys.readouterr()
+    assert code == 0
+    user = cli_db.scalars(select(User)).one()
+    assert verify_password(user.password_hash, PASSWORD)
+
+
+def test_cli_password_stdin_keeps_inner_whitespace(
+    cli_db: Session, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    padded = "  " + PASSWORD + "  "
+    _stdin(monkeypatch, padded + "\n")
+
+    code = cli.main(["create-admin", "--email", "a@b.example", "--password-stdin"])
+
+    capsys.readouterr()
+    assert code == 0
+    user = cli_db.scalars(select(User)).one()
+    assert verify_password(user.password_hash, padded)
+
+
+@pytest.mark.parametrize("text", ["", "\n", "\r\n"])
+def test_cli_password_stdin_rejects_empty_input(
+    cli_db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    text: str,
+) -> None:
+    _stdin(monkeypatch, text)
+
+    code = cli.main(["create-admin", "--email", "a@b.example", "--password-stdin"])
+
+    _out, err = capsys.readouterr()
+    assert code == 2
+    assert "No password received on stdin" in err
+    assert _user_count(cli_db) == 0
+
+
+def test_cli_password_stdin_applies_policy_without_echo(
+    cli_db: Session, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _stdin(monkeypatch, "password1234\n")
+
+    code = cli.main(["create-admin", "--email", "a@b.example", "--password-stdin"])
+
+    out, err = capsys.readouterr()
+    assert code == 2
+    assert err.strip() != ""
+    assert "password1234" not in out + err
+    assert _user_count(cli_db) == 0
+
+
+def _run_cli_subprocess(args: list[str], stdin_text: str) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AISCP_")}
+    return subprocess.run(  # noqa: S603 - fixed interpreter and module, test-controlled args
+        [sys.executable, "-m", "aiscp.cli", *args],
+        input=stdin_text,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_cli_password_stdin_subprocess_empty_pipe() -> None:
+    result = _run_cli_subprocess(["create-admin", "--email", "a@b.example", "--password-stdin"], "")
+
+    assert result.returncode == 2
+    assert "No password received on stdin" in result.stderr
+
+
+def test_cli_password_stdin_subprocess_weak_password_not_echoed() -> None:
+    result = _run_cli_subprocess(
+        ["create-admin", "--email", "a@b.example", "--password-stdin"], "password1234\n"
+    )
+
+    assert result.returncode == 2
+    assert "password1234" not in result.stdout + result.stderr
+    assert result.stderr.strip() != ""
