@@ -34,7 +34,7 @@ Plans:
 - [x] 01-01-PLAN.md — Compose Postgres 18, backend scaffold, fail-fast config, gate script (W1)
 - [x] 01-02-PLAN.md — Structured logging + redaction, problem+json errors, request ID, create_app (W2)
 - [x] 01-03-PLAN.md — Full Phase 1 schema, Alembic migration, seeded org, append-only audit (W2)
-- [ ] 01-04-PLAN.md — Identity services: argon2id, lockout, sessions, CSRF tokens, create-admin CLI (W3)
+- [x] 01-04-PLAN.md — Identity services: argon2id, lockout, sessions, CSRF tokens, create-admin CLI (W3)
 - [ ] 01-06-PLAN.md — SecretBox AES-GCM + write-only settings services (W3)
 - [ ] 01-05-PLAN.md — Auth/health HTTP API, Origin + CSRF, deny-by-default route test (W4)
 - [ ] 01-07-PLAN.md — Settings API + canary-secret test (W5)
@@ -104,7 +104,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Application Foundation | 3/10 | In Progress|  |
+| 1. Application Foundation | 4/10 | In Progress|  |
 | 2. GitHub Repositories & Pipeline Core | 0/TBD | Not started | - |
 | 3. Scanning & Findings Dashboard | 0/TBD | Not started | - |
 | 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |

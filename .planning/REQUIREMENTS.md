@@ -18,13 +18,13 @@
 
 ### Authentication (single-user)
 
-- [ ] **AUTH-01**: Operator can create the single admin account through a CLI command; the command refuses if a user already exists and rejects weak/default passwords
-- [ ] **AUTH-02**: Operator can log in with email and password; passwords are hashed with argon2id; login failure responses do not reveal whether the email exists
-- [ ] **AUTH-03**: Operator's session persists across browser refresh via a server-side session (HttpOnly, SameSite=Lax cookie; only a hash of the token stored) with idle and absolute expiry
-- [ ] **AUTH-04**: Operator can log out, which revokes the server-side session
+- [x] **AUTH-01**: Operator can create the single admin account through a CLI command; the command refuses if a user already exists and rejects weak/default passwords
+- [x] **AUTH-02**: Operator can log in with email and password; passwords are hashed with argon2id; login failure responses do not reveal whether the email exists
+- [x] **AUTH-03**: Operator's session persists across browser refresh via a server-side session (HttpOnly, SameSite=Lax cookie; only a hash of the token stored) with idle and absolute expiry
+- [x] **AUTH-04**: Operator can log out, which revokes the server-side session
 - [ ] **AUTH-05**: Every non-public API route rejects unauthenticated requests with 401 (deny by default, verified by a test that enumerates all routes)
 - [ ] **AUTH-06**: State-changing requests are rejected unless they pass an Origin allow-list check and carry a valid CSRF token
-- [ ] **AUTH-07**: Repeated failed logins trigger a temporary lockout
+- [x] **AUTH-07**: Repeated failed logins trigger a temporary lockout
 - [x] **AUTH-08**: All data is scoped to a seeded organization (hidden in the UI) so multi-tenancy can be added without schema rework
 
 ### Settings & Secrets
@@ -126,13 +126,13 @@
 | PLAT-06 | Phase 1 | Complete |
 | PLAT-07 | Phase 1 | Complete |
 | PLAT-08 | Phase 1 | Complete |
-| AUTH-01 | Phase 1 | Pending |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
-| AUTH-04 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
+| AUTH-04 | Phase 1 | Complete |
 | AUTH-05 | Phase 1 | Pending |
 | AUTH-06 | Phase 1 | Pending |
-| AUTH-07 | Phase 1 | Pending |
+| AUTH-07 | Phase 1 | Complete |
 | AUTH-08 | Phase 1 | Complete |
 | SET-01 | Phase 1 | Pending |
 | SET-02 | Phase 1 | Pending |
