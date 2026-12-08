@@ -47,10 +47,10 @@
 
 ### Repositories (GitHub)
 
-- [ ] **REPO-01**: Operator can verify the GitHub token and see the authenticated login, token type and expiry
-- [ ] **REPO-02**: Operator can list accessible GitHub repositories and register several as projects (identified by provider repository ID)
-- [ ] **REPO-03**: Operator can see, per project, whether the token permits scanning (read) and PR creation (write)
-- [ ] **REPO-04**: Operator can remove a project
+- [x] **REPO-01**: Operator can verify the GitHub token and see the authenticated login, token type and expiry
+- [x] **REPO-02**: Operator can list accessible GitHub repositories and register several as projects (identified by provider repository ID)
+- [x] **REPO-03**: Operator can see, per project, whether the token permits scanning (read) and PR creation (write)
+- [x] **REPO-04**: Operator can remove a project
 
 ### Pipeline & Workers
 
@@ -146,10 +146,10 @@
 | UI-03 | Phase 1 | Complete |
 | UI-04 | Phase 1 | Complete (placeholder pages 01-08) |
 | UI-05 | Phase 1 | Complete (proxy smoke + Playwright 01-10; operator walkthrough approved 2026-12-08) |
-| REPO-01 | Phase 2 | Pending |
-| REPO-02 | Phase 2 | Pending |
-| REPO-03 | Phase 2 | Pending |
-| REPO-04 | Phase 2 | Pending |
+| REPO-01 | Phase 2 | Complete |
+| REPO-02 | Phase 2 | Complete |
+| REPO-03 | Phase 2 | Complete |
+| REPO-04 | Phase 2 | Complete |
 | PIPE-01 | Phase 2 | Pending |
 | PIPE-02 | Phase 2 | Pending |
 | PIPE-03 | Phase 2 | Pending |

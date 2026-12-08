@@ -84,6 +84,12 @@ class ConflictError(AppError):
     title = "Conflict"
 
 
+class BadGatewayError(AppError):
+    status = 502
+    type_slug = "bad-gateway"
+    title = "Bad Gateway"
+
+
 class TooManyRequestsError(AppError):
     status = 429
     type_slug = "too-many-requests"

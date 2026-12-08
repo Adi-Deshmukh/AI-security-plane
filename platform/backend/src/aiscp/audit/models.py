@@ -25,6 +25,10 @@ class AuditAction(StrEnum):
     CREDENTIAL_REMOVED = "credential.removed"
     AI_CONFIG_UPDATED = "ai_config.updated"
     SCANNING_PREFERENCES_UPDATED = "scanning_preferences.updated"
+    GITHUB_TOKEN_VALIDATED = "github.token.validated"  # noqa: S105
+    REPOSITORY_ADDED = "repository.added"
+    REPOSITORY_SYNCED = "repository.synced"
+    REPOSITORY_REMOVED = "repository.removed"
 
 
 class AuditEvent(CreatedAtMixin, Base):

@@ -16,7 +16,6 @@ describe("PlaceholderPage", () => {
   });
 
   it("uses the roadmap phase for every placeholder", () => {
-    expect(PLACEHOLDERS.repositories.phase).toBe(2);
     expect(PLACEHOLDERS.findings.phase).toBe(3);
     expect(PLACEHOLDERS.pipelines.phase).toBe(2);
   });

@@ -1,0 +1,207 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api, unwrap } from "./client";
+import { ApiError } from "./problem";
+import type { components } from "./schema";
+import { SESSION_EXPIRED_COPY } from "./settings";
+
+type Schemas = components["schemas"];
+export type GitHubTokenValidationOut = Schemas["GitHubTokenValidationOut"];
+export type GitHubRepositoryCandidateOut = Schemas["GitHubRepositoryCandidateOut"];
+export type GitHubRepositoryListOut = Schemas["GitHubRepositoryListOut"];
+export type RepositoryOut = Schemas["RepositoryOut"];
+export type RepositoryListOut = Schemas["RepositoryListOut"];
+export type RepositoryCommitOut = Schemas["RepositoryCommitOut"];
+export type RepositoryCreate = Schemas["RepositoryCreate"];
+export type ConnectionStatusName = RepositoryOut["connection_status"];
+export type ScanStatusName = RepositoryOut["last_scan_status"];
+
+export const REPOSITORIES_KEY = ["repositories"] as const;
+export const GITHUB_AVAILABLE_KEY = ["repositories", "github-available"] as const;
+
+export function repositoryDetailKey(id: string) {
+  return ["repositories", "detail", id] as const;
+}
+
+export function useRepositories(query?: string) {
+  const trimmed = query?.trim() ?? "";
+  return useQuery({
+    queryKey: [...REPOSITORIES_KEY, trimmed],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/repositories", {
+          params: { query: trimmed ? { q: trimmed } : undefined },
+        }),
+      ),
+  });
+}
+
+export function useRepository(id: string) {
+  return useQuery({
+    queryKey: repositoryDetailKey(id),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/repositories/{repository_id}", {
+          params: { path: { repository_id: id } },
+        }),
+      ),
+    enabled: Boolean(id),
+  });
+}
+
+export function useAvailableGitHubRepositories(enabled: boolean, query?: string) {
+  const trimmed = query?.trim() ?? "";
+  return useQuery({
+    queryKey: [...GITHUB_AVAILABLE_KEY, trimmed],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/repositories/github/available", {
+          params: { query: trimmed ? { q: trimmed } : undefined },
+        }),
+      ),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useValidateGitHubToken() {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: () => unwrap(api.POST("/api/v1/repositories/github/validate")),
+  });
+}
+
+export function useAddRepository() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (body: RepositoryCreate) =>
+      unwrap(api.POST("/api/v1/repositories", { body })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY });
+      void queryClient.invalidateQueries({ queryKey: GITHUB_AVAILABLE_KEY });
+    },
+  });
+}
+
+export function useSyncRepository() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (id: string) =>
+      unwrap(
+        api.POST("/api/v1/repositories/{repository_id}/sync", {
+          params: { path: { repository_id: id } },
+        }),
+      ),
+    onSuccess: (updated) => {
+      void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY });
+      queryClient.setQueryData(repositoryDetailKey(updated.id), updated);
+    },
+  });
+}
+
+export function useRemoveRepository() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (id: string) => {
+      await unwrap(
+        api.DELETE("/api/v1/repositories/{repository_id}", {
+          params: { path: { repository_id: id } },
+        }),
+      );
+    },
+    onSuccess: (_data, id) => {
+      void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY });
+      void queryClient.invalidateQueries({ queryKey: GITHUB_AVAILABLE_KEY });
+      queryClient.removeQueries({ queryKey: repositoryDetailKey(id) });
+    },
+  });
+}
+
+export function repositoryErrorMessage(error: unknown, fallback = "Operation failed."): string {
+  if (error instanceof ApiError && error.status === 403 && error.problem?.type?.endsWith("origin-rejected")) {
+    return SESSION_EXPIRED_COPY;
+  }
+  if (error instanceof ApiError) {
+    const detail = error.problem?.detail;
+    const requestId = error.requestId;
+    if (typeof detail === "string" && detail.length > 0) {
+      return requestId ? `${detail} (Request ${requestId})` : detail;
+    }
+  }
+  return fallback;
+}
+
+const SEGMENT_RE = /^[A-Za-z0-9_.-]+$/;
+const FULL_NAME_RE = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
+
+export type ParsedManualRepo =
+  | { ok: true; body: RepositoryCreate }
+  | { ok: false; error: string };
+
+/**
+ * Validates either ``owner/repo`` or a canonical ``https://github.com/owner/repo[.git]`` URL
+ * before sending it to the backend. Arbitrary schemes, hosts, or embedded credentials are rejected.
+ */
+export function parseManualRepositoryInput(raw: string): ParsedManualRepo {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: "Enter owner/repository or a GitHub HTTPS clone URL." };
+  }
+  if (/\s/.test(trimmed)) {
+    return { ok: false, error: "Repository identifier must not contain whitespace." };
+  }
+
+  if (trimmed.includes("://") || trimmed.includes("@") || trimmed.startsWith("http:") || trimmed.startsWith("https:")) {
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      return { ok: false, error: "Enter a valid https://github.com/owner/repo.git URL." };
+    }
+    if (parsed.protocol !== "https:") {
+      return { ok: false, error: "Clone URL must use https." };
+    }
+    if (parsed.hostname.toLowerCase() !== "github.com") {
+      return { ok: false, error: "Clone URL host must be github.com." };
+    }
+    if (parsed.port !== "" || parsed.username !== "" || parsed.password !== "") {
+      return { ok: false, error: "Clone URL must not contain credentials or a custom port." };
+    }
+    if (parsed.search !== "" || parsed.hash !== "") {
+      return { ok: false, error: "Clone URL must not contain a query string or fragment." };
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    const parts = cleanPath.split("/").filter(Boolean);
+    if (parts.length !== 2) {
+      return { ok: false, error: "Clone URL must point to https://github.com/owner/repo." };
+    }
+    const owner = parts[0];
+    const repo = parts[1].endsWith(".git") ? parts[1].slice(0, -4) : parts[1];
+    if (
+      !owner ||
+      !repo ||
+      owner.includes("..") ||
+      repo.includes("..") ||
+      !SEGMENT_RE.test(owner) ||
+      !SEGMENT_RE.test(repo)
+    ) {
+      return { ok: false, error: "Clone URL contains an invalid repository owner or name." };
+    }
+    return { ok: true, body: { provider: "github", clone_url: `https://github.com/${owner}/${repo}.git` } };
+  }
+
+  const match = FULL_NAME_RE.exec(trimmed);
+  if (!match) {
+    return { ok: false, error: "Enter owner/repository or a https://github.com/owner/repo URL." };
+  }
+  const [, owner, repo] = match;
+  if (repo.endsWith(".git") || owner.includes("..") || repo.includes("..")) {
+    return { ok: false, error: "Enter a valid owner/repository name." };
+  }
+  return { ok: true, body: { provider: "github", full_name: `${owner}/${repo}` } };
+}

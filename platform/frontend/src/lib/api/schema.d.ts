@@ -118,6 +118,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Repositories
+         * @description List connected repositories for the current organization.
+         */
+        get: operations["list_repositories_api_v1_repositories_get"];
+        put?: never;
+        /**
+         * Add Repository
+         * @description Validate access via GitHub API and register a repository on the platform.
+         */
+        post: operations["add_repository_api_v1_repositories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/github/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Available Github Repositories
+         * @description Retrieve accessible GitHub repositories for the configured token.
+         */
+        get: operations["list_available_github_repositories_api_v1_repositories_github_available_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/github/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Github Token
+         * @description Validate the configured GitHub PAT on the backend without exposing it.
+         */
+        post: operations["validate_github_token_api_v1_repositories_github_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/{repository_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Repository
+         * @description Retrieve stored metadata for one connected repository.
+         */
+        get: operations["get_repository_api_v1_repositories__repository_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Repository
+         * @description Remove a connected repository from the platform.
+         */
+        delete: operations["delete_repository_api_v1_repositories__repository_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/{repository_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Repository
+         * @description Refresh repository metadata, default branch, permissions and last commit from GitHub.
+         */
+        post: operations["sync_repository_api_v1_repositories__repository_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -272,6 +380,68 @@ export interface components {
         };
         /** @enum {string} */
         DatabaseStatus: "ok" | "error";
+        /** GitHubRepositoryCandidateOut */
+        GitHubRepositoryCandidateOut: {
+            /** Already Added */
+            already_added: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Write */
+            can_write: boolean;
+            /** Clone Url */
+            clone_url: string;
+            /** Default Branch */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /** Html Url */
+            html_url?: string | null;
+            /** Is Private */
+            is_private: boolean;
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Provider
+             * @default github
+             * @constant
+             */
+            provider: "github";
+            /** Provider Repo Id */
+            provider_repo_id: number;
+        };
+        /** GitHubRepositoryListOut */
+        GitHubRepositoryListOut: {
+            /** Items */
+            items: components["schemas"]["GitHubRepositoryCandidateOut"][];
+            /** Total */
+            total: number;
+        };
+        /** GitHubTokenValidationOut */
+        GitHubTokenValidationOut: {
+            /** Configured */
+            configured: boolean;
+            /** Decryptable */
+            decryptable: boolean;
+            /** Detail */
+            detail?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Login */
+            login?: string | null;
+            /** Scopes */
+            scopes?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "invalid" | "not_configured" | "undecryptable" | "unreachable";
+            /** Token Type */
+            token_type?: ("classic" | "fine_grained" | "oauth" | "unknown") | null;
+            /** Valid */
+            valid: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -318,6 +488,99 @@ export interface components {
         };
         /** @enum {string} */
         MigrationStatus: "ok" | "pending" | "error";
+        /** RepositoryCommitOut */
+        RepositoryCommitOut: {
+            /** Author */
+            author?: string | null;
+            /** Committed At */
+            committed_at?: string | null;
+            /** Message */
+            message: string;
+            /** Sha */
+            sha: string;
+        };
+        /** RepositoryCreate */
+        RepositoryCreate: {
+            /** Clone Url */
+            clone_url?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /**
+             * Provider
+             * @default github
+             * @constant
+             */
+            provider: "github";
+            /** Provider Repo Id */
+            provider_repo_id?: number | null;
+        };
+        /** RepositoryListOut */
+        RepositoryListOut: {
+            /** Items */
+            items: components["schemas"]["RepositoryOut"][];
+            /** Total */
+            total: number;
+        };
+        /** RepositoryOut */
+        RepositoryOut: {
+            /** Can Read */
+            can_read: boolean;
+            /** Can Write */
+            can_write: boolean;
+            /** Clone Url */
+            clone_url: string;
+            /**
+             * Connection Status
+             * @enum {string}
+             */
+            connection_status: "connected" | "access_denied" | "not_found" | "token_missing" | "error";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Default Branch */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /** Html Url */
+            html_url?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Private */
+            is_private: boolean;
+            last_commit?: components["schemas"]["RepositoryCommitOut"] | null;
+            /**
+             * Last Scan Status
+             * @constant
+             */
+            last_scan_status: "not_scanned";
+            /** Last Scanned At */
+            last_scanned_at?: string | null;
+            /** Last Scanned Sha */
+            last_scanned_sha?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "github";
+            /** Provider Repo Id */
+            provider_repo_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ScanningPreferencesOut */
         ScanningPreferencesOut: {
             /** Customized */
@@ -529,6 +792,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReady"];
+                };
+            };
+        };
+    };
+    list_repositories_api_v1_repositories_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_repository_api_v1_repositories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_available_github_repositories_api_v1_repositories_github_available_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepositoryListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_github_token_api_v1_repositories_github_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubTokenValidationOut"];
+                };
+            };
+        };
+    };
+    get_repository_api_v1_repositories__repository_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_repository_api_v1_repositories__repository_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Repository not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_repository_api_v1_repositories__repository_id__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

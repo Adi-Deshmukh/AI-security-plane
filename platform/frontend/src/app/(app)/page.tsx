@@ -1,5 +1,5 @@
 import { ConfigurationCard } from "@/components/dashboard/configuration-card";
-import { RepositoriesEmpty } from "@/components/dashboard/repositories-empty";
+import { RepositoriesCard } from "@/components/dashboard/repositories-card";
 import { HealthCard } from "@/components/health-card";
 import { PageHeader } from "@/components/page-header";
 
@@ -10,7 +10,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
         <ConfigurationCard />
         <HealthCard />
-        <RepositoriesEmpty />
+        <RepositoriesCard />
       </div>
     </div>
   );

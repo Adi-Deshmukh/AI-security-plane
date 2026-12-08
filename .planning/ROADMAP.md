@@ -54,7 +54,7 @@ Plans:
   3. A triggered pipeline job runs in a separate worker process, never in the API process. Its stages, state transitions, timestamps, retry counts, timeouts and failure reasons persist across a worker or API restart.
   4. Triggering the same project, commit and pipeline type twice (including concurrently) produces one unit of work, not two.
   5. The operator can open the Pipelines page and watch stage progress and redacted logs update live, without refreshing.
-**Plans**: TBD
+**Plans**: 2 repository-management plans complete (`02-01`, `02-02`); pipeline plans (`PIPE-01..04`) pending
 **UI hint**: yes
 
 ### Phase 3: Scanning & Findings Dashboard
@@ -68,7 +68,7 @@ Plans:
   3. Re-scanning after unrelated lines shift does not duplicate or reopen existing findings, because fingerprints are stable. Detected secret values never appear in stored findings or the UI.
   4. The operator can filter findings across projects by project, severity, status, scanner and new-in-scan, with the filters kept in the URL. They can open a finding to see its location, rule, redacted evidence and history.
   5. The operator can move findings through Open, Fixed, Ignored (reason required), Reopened and Removed, and only a human action can set Ignored.
-**Plans**: TBD
+**Plans**: 2 repository-management plans complete (`02-01`, `02-02`); pipeline plans (`PIPE-01..04`) pending
 **UI hint**: yes
 
 ### Phase 4: AI Remediation & Docker Validation
@@ -82,7 +82,7 @@ Plans:
   3. The operator can review the diff and explanation and accept, reject or regenerate the proposal.
   4. An accepted patch is validated in a disposable container with no network, a non-root user, CPU, memory and time limits, and no PAT, AI key or encryption key. A test proves that the container cannot reach the network or read those credentials.
   5. The validation view lists each check, including a re-run of the originating scanner rule, as PASSED, FAILED, NOT_APPLICABLE, SKIPPED or INFRA_ERROR. The overall result is PASSED only if at least one meaningful check actually ran and passed.
-**Plans**: TBD
+**Plans**: 2 repository-management plans complete (`02-01`, `02-02`); pipeline plans (`PIPE-01..04`) pending
 **UI hint**: yes
 
 ### Phase 5: Remediation Pull Requests
@@ -94,7 +94,7 @@ Plans:
   1. The operator must explicitly approve before a PR is opened. Remediations that are not validated, or whose validation did not pass, cannot be published.
   2. On approval, the platform creates a remediation branch from a fresh base and opens a draft PR whose body contains the validation evidence. It never force-pushes, and retrying a failed or interrupted publish never creates a duplicate branch or PR.
   3. The operator can see the PR link and its current status in the dashboard. Merging is possible only on GitHub, by a human.
-**Plans**: TBD
+**Plans**: 2 repository-management plans complete (`02-01`, `02-02`); pipeline plans (`PIPE-01..04`) pending
 **UI hint**: yes
 
 ## Progress
@@ -104,8 +104,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Application Foundation | 10/10 | Verifying |  |
-| 2. GitHub Repositories & Pipeline Core | 0/TBD | Not started | - |
+| 1. Application Foundation | 10/10 | Complete | 2026-12-08 |
+| 2. GitHub Repositories & Pipeline Core | 2/TBD | In progress (Repositories complete; Pipelines pending) | - |
 | 3. Scanning & Findings Dashboard | 0/TBD | Not started | - |
 | 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |
 | 5. Remediation Pull Requests | 0/TBD | Not started | - |

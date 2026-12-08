@@ -43,7 +43,7 @@ interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/repositories", label: "Repositories", icon: FolderGit2, soon: true },
+  { href: "/repositories", label: "Repositories", icon: FolderGit2 },
   { href: "/findings", label: "Findings", icon: ShieldAlert, soon: true },
   { href: "/pipelines", label: "Pipelines", icon: Workflow, soon: true },
 ];
@@ -52,6 +52,12 @@ const SETTINGS_NAV: NavItem = { href: "/settings", label: "Settings", icon: Sett
 export const PAGE_TITLES: Record<string, string> = Object.fromEntries(
   [...MAIN_NAV, SETTINGS_NAV].map((item) => [item.href, item.label]),
 );
+
+export function pageTitle(pathname: string): string {
+  if (pathname in PAGE_TITLES) return PAGE_TITLES[pathname];
+  if (pathname.startsWith("/repositories/")) return "Repository details";
+  return "";
+}
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

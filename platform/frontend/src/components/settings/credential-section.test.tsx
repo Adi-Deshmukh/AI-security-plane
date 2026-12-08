@@ -129,5 +129,31 @@ describe("CredentialSection (GitHub)", () => {
       "Paste the token again",
     );
     expect(card.getByRole("button", { name: "Replace token" })).toBeInTheDocument();
+    expect(card.queryByRole("button", { name: "Test connection" })).toBeNull();
+  });
+
+  it("configured GitHub token offers Test connection and shows validation output", async () => {
+    fakeSettingsApi(overview({ github: { kind: "github_pat", ...CONFIGURED_OK } }), {
+      "POST /api/v1/repositories/github/validate": () =>
+        new Response(
+          JSON.stringify({
+            configured: true,
+            decryptable: true,
+            valid: true,
+            status: "valid",
+            login: "octocat",
+            token_type: "fine_grained",
+            expires_at: null,
+            scopes: [],
+            detail: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    });
+    renderWithClient(<SettingsView />);
+    const card = await githubCard();
+    await userEvent.click(card.getByRole("button", { name: "Test connection" }));
+    expect(await card.findByText("@octocat")).toBeInTheDocument();
+    expect(card.getByText("Fine-grained PAT")).toBeInTheDocument();
   });
 });

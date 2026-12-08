@@ -25,9 +25,9 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Phase: 1 of 5 (Application Foundation)
-Plan: 10 of 10 in current phase (all plans complete; phase verification pending)
-Status: All plans complete; code review and phase goal verification pending
+Phase: 2 of 5 (GitHub Repositories & Pipeline Core)
+Plan: 02-01 & 02-02 complete (Repository Management); pipeline core (`PIPE-01..04`) pending
+Status: Repository Management implemented and verified; scanning and pipeline workers not yet implemented
 Last activity: 2026-12-08
 
 Progress: [██████████] 100%

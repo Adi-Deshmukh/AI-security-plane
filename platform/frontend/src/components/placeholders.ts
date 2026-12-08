@@ -1,13 +1,6 @@
-// Phase numbers match .planning/ROADMAP.md: Phase 2 delivers repositories and the pipeline core,
+// Phase numbers match .planning/ROADMAP.md: Phase 2 delivers pipelines,
 // Phase 3 delivers scanning and the findings dashboard.
 export const PLACEHOLDERS = {
-  repositories: {
-    title: "Repositories",
-    description: "Connected GitHub repositories.",
-    heading: "Repositories are not available yet",
-    body: "Connecting and listing GitHub repositories is not implemented yet.",
-    phase: 2,
-  },
   findings: {
     title: "Findings",
     description: "Security findings across your repositories.",

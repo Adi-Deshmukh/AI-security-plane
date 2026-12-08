@@ -1,6 +1,5 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
-import { PLACEHOLDERS } from "@/components/placeholders";
+import { RepositoriesView } from "@/components/repositories/repositories-view";
 
 export default function RepositoriesPage() {
-  return <PlaceholderPage {...PLACEHOLDERS.repositories} />;
+  return <RepositoriesView />;
 }

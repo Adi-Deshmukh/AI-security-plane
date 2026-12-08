@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { AppSidebar, PAGE_TITLES } from "@/components/app-sidebar";
+import { AppSidebar, pageTitle } from "@/components/app-sidebar";
 import { QueryError } from "@/components/query-error";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -51,7 +51,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const title = PAGE_TITLES[pathname] ?? "";
+  const title = pageTitle(pathname);
 
   return (
     <SidebarProvider>

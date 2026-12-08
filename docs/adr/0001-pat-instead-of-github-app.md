@@ -36,8 +36,8 @@ For the MVP the operator supplies a **GitHub personal access token (PAT)** in Se
 | Item | Status |
 |------|--------|
 | Encrypted storage, write-only API, Settings UI for the PAT | Implemented (Phase 1) |
-| Using the PAT to list/read repositories | Planned (Phase 2) |
-| "Test connection" button for the PAT | Planned (Phase 2) |
+| Using the PAT to list/read repositories | Implemented (Phase 2) |
+| "Test connection" button for the PAT | Implemented (Phase 2) |
 | Webhooks / incremental scans on push and PR | Planned; requires a public endpoint or polling |
 | GitHub App integration | Planned (post-MVP) |
 

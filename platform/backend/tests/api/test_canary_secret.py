@@ -27,6 +27,8 @@ from sqlalchemy.orm import Session
 from aiscp.audit.models import AuditEvent
 from aiscp.identity.models import User
 from aiscp.main import create_app
+from aiscp.providers.github.client import GitHubClient
+from aiscp.repositories.dependencies import get_github_provider
 from aiscp.settings.models import Credential
 from tests.api.conftest import SettingsFactory, login, make_client, override_db
 from tests.api.test_route_security import api_endpoints
@@ -81,14 +83,16 @@ class Leaks:
         self.assert_absent(headers, f"{where} headers")
 
 
-def _get_urls(app: FastAPI) -> list[str]:
-    """Every GET endpoint under /api with path parameters filled for each credential kind."""
+def _get_urls(app: FastAPI, *, repository_id: str) -> list[str]:
+    """Every GET endpoint under /api with path parameters filled."""
     urls: list[str] = []
     for method, path in sorted(api_endpoints(app)):
         if method != "GET":
             continue
         if "{kind}" in path:
             urls.extend(path.replace("{kind}", kind) for kind in KINDS)
+        elif "{repository_id}" in path:
+            urls.append(path.replace("{repository_id}", repository_id))
         else:
             assert "{" not in path, f"unfilled path parameter in {path}"
             urls.append(path)
@@ -137,6 +141,44 @@ def test_canary_secrets_never_leave_the_backend(
     monkeypatch.setattr(sys, "stderr", captured_logs)
     app = create_app(make_settings(log_level="DEBUG"))
     override_db(app, db_session)
+
+    def _github_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/user":
+            return httpx.Response(200, json={"login": "canary-user"})
+        repo_payload = {
+            "id": 7777,
+            "name": "canary-repo",
+            "full_name": "canary-org/canary-repo",
+            "owner": {"login": "canary-org"},
+            "clone_url": "https://github.com/canary-org/canary-repo.git",
+            "html_url": "https://github.com/canary-org/canary-repo",
+            "default_branch": "main",
+            "private": True,
+            "permissions": {"pull": True, "push": True},
+        }
+        if path == "/user/repos":
+            return httpx.Response(200, json=[repo_payload])
+        if path == "/repositories/7777":
+            return httpx.Response(200, json=repo_payload)
+        if path == "/repos/canary-org/canary-repo/commits":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "sha": "0123456789abcdef0123456789abcdef01234567",
+                        "commit": {
+                            "message": "chore: initial",
+                            "author": {"name": "Canary", "date": "2026-12-08T10:00:00Z"},
+                        },
+                    }
+                ],
+            )
+        return httpx.Response(404, json={"message": "Not Found"})
+
+    app.dependency_overrides[get_github_provider] = lambda: GitHubClient(
+        transport=httpx.MockTransport(_github_handler)
+    )
     sql_logger = logging.getLogger("sqlalchemy.engine")
     previous_sql_level = sql_logger.level
     sql_logger.setLevel(logging.INFO)
@@ -169,6 +211,29 @@ def test_canary_secrets_never_leave_the_backend(
         assert overview["github"]["status"] == "ok"
         assert overview["ai_api_key"]["status"] == "ok"
 
+        # --- repository actions using the stored GitHub canary ------------------------------
+        validate_resp = client.post("/api/v1/repositories/github/validate")
+        assert validate_resp.status_code == 200
+        leaks.assert_response_clean(validate_resp, "validate github")
+
+        add_repo_resp = client.post("/api/v1/repositories", json={"provider_repo_id": 7777})
+        assert add_repo_resp.status_code == 201
+        leaks.assert_response_clean(add_repo_resp, "add repository")
+        repo_id = add_repo_resp.json()["id"]
+
+        sync_resp = client.post(f"/api/v1/repositories/{repo_id}/sync")
+        assert sync_resp.status_code == 200
+        leaks.assert_response_clean(sync_resp, "sync repository")
+
+        # --- every GET route ---------------------------------------------------------------
+        urls = _get_urls(app, repository_id=repo_id)
+        assert f"{CREDENTIALS}/github_pat" in urls
+        assert SETTINGS in urls
+        for url in urls:
+            response = client.get(url)
+            assert response.status_code < 500, f"GET {url}: {response.status_code}"
+            leaks.assert_response_clean(response, f"GET {url}")
+
         # --- invalid requests carrying the canary -----------------------------------------
         invalid = [
             client.put(f"{CREDENTIALS}/github_pat", json={"value": gh_2, "extra": gh_2}),
@@ -180,6 +245,10 @@ def test_canary_secrets_never_leave_the_backend(
             ),
             client.put(f"{CREDENTIALS}/github_pat", json={"value": gh_2 * 200}),
             client.put(f"{CREDENTIALS}/unknown_kind", json={"value": gh_2}),
+            client.post(
+                "/api/v1/repositories",
+                json={"clone_url": f"https://{gh_2}@github.com/canary-org/canary-repo.git"},
+            ),
             client.put(
                 AI_PROVIDER, json={"provider": "not-a-provider", "model": "m", "api_key": ai_2}
             ),
@@ -201,15 +270,6 @@ def test_canary_secrets_never_leave_the_backend(
             assert response.status_code == 422, f"invalid[{index}]: {response.status_code}"
             assert response.headers["content-type"].startswith("application/problem+json")
             leaks.assert_response_clean(response, f"invalid[{index}]")
-
-        # --- every GET route ---------------------------------------------------------------
-        urls = _get_urls(app)
-        assert f"{CREDENTIALS}/github_pat" in urls
-        assert SETTINGS in urls
-        for url in urls:
-            response = client.get(url)
-            assert response.status_code < 500, f"GET {url}: {response.status_code}"
-            leaks.assert_response_clean(response, f"GET {url}")
 
         # --- database: plaintext columns, bytea columns, audit metadata ---------------------
         db_session.expire_all()

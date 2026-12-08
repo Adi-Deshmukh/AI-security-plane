@@ -5,9 +5,9 @@ import DashboardPage from "@/app/(app)/page";
 import { jsonResponse, renderWithClient } from "@/test-utils";
 
 import { overview } from "./fixtures";
-import { RepositoriesEmpty } from "./repositories-empty";
+import { RepositoriesCard } from "./repositories-card";
 
-function stubApi() {
+function stubApi(items: unknown[] = []) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request) => {
@@ -19,18 +19,22 @@ function stubApi() {
           jsonResponse({ status: "ready", checks: { database: "ok", migrations: "ok" } }),
         );
       }
+      if (path === "/api/v1/repositories") {
+        return Promise.resolve(jsonResponse({ items, total: items.length }));
+      }
       return Promise.reject(new Error(`unexpected ${path}`));
     }),
   );
 }
 
 describe("Dashboard", () => {
-  it("renders Configuration first, then System health, then the repositories empty state", async () => {
+  it("renders Configuration first, then System health, then Repositories", async () => {
     stubApi();
     renderWithClient(<DashboardPage />);
     await screen.findByText("GitHub token");
+    await screen.findByText("No repositories yet");
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Configuration", "System health", "No repositories yet"]);
+    expect(headings).toEqual(["Configuration", "System health", "Repositories"]);
   });
 
   it("shows no fake numbers or charts", async () => {
@@ -41,16 +45,14 @@ describe("Dashboard", () => {
   });
 });
 
-describe("RepositoriesEmpty", () => {
-  it("is an honest empty state with no call to action", () => {
-    renderWithClient(<RepositoriesEmpty />);
-    expect(screen.getByRole("heading", { level: 2, name: "No repositories yet" })).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Connecting GitHub repositories arrives in Phase 2. Save a GitHub token in Settings now so it's ready.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("link")).toBeNull();
+describe("RepositoriesCard", () => {
+  it("shows honest empty state with link to /repositories when none connected", async () => {
+    stubApi();
+    renderWithClient(<RepositoriesCard />);
+    await screen.findByRole("heading", { level: 3, name: "No repositories yet" });
+    expect(screen.getByRole("link", { name: "Connect repositories" })).toHaveAttribute(
+      "href",
+      "/repositories",
+    );
   });
 });
