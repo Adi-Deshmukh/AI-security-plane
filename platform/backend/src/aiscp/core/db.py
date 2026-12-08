@@ -14,10 +14,21 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from aiscp.core.config import Settings, get_settings
 
+CONNECT_TIMEOUT_SECONDS = 5
+
 
 def create_db_engine(url: str) -> Engine:
-    """Build an engine for ``url`` with the project's safety defaults."""
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+    """Build an engine for ``url`` with the project's safety defaults.
+
+    ``connect_timeout`` bounds how long a request (or the readiness probe) can hang on an
+    unreachable database host.
+    """
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    )
 
 
 _engines: dict[str, Engine] = {}

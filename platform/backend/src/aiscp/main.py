@@ -14,9 +14,11 @@ from aiscp.core.config import Settings, get_settings
 from aiscp.core.errors import install_exception_handlers
 from aiscp.core.logging import configure_logging
 from aiscp.core.middleware import RequestContextMiddleware, TrustedHostProblemMiddleware
+from aiscp.health.router import router as health_router
 
 API_TITLE = "AI Security Control Plane API"
 API_VERSION = "0.1.0"
+API_PREFIX = "/api/v1"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -42,6 +44,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
 
     # --- routers ---
-    # (later plans add app.include_router(...) here)
+    # Every router MUST be created with aiscp.core.routing.public_router() or protected_router().
+    # A public addition must also be added to PUBLIC in tests/api/test_route_security.py.
+    app.include_router(health_router, prefix=API_PREFIX)
 
     return app
