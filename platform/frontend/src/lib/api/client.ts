@@ -29,8 +29,8 @@ export const sessionMiddleware: Middleware = {
     }
     return request;
   },
-  onResponse({ response }) {
-    if (response.status === 401) handleUnauthorized(new URL(response.url || "http://x/").pathname);
+  onResponse({ request, response }) {
+    if (response.status === 401) handleUnauthorized(new URL(request.url).pathname);
     return undefined;
   },
 };

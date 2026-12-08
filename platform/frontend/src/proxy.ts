@@ -14,7 +14,3 @@ export function proxy(request: NextRequest) {
   url.search = target === "/login" && pathname !== "/" ? `?next=${encodeURIComponent(pathname + search)}` : "";
   return NextResponse.redirect(url);
 }
-
-export const config = {
-  matcher: ["/((?!api/|_next/|.*\..*).*)"],
-};
