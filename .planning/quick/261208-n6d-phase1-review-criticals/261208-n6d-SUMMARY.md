@@ -1,7 +1,7 @@
 ---
 quick_id: 261208-n6d
 slug: phase1-review-criticals
-status: incomplete
+status: complete
 incomplete_reasons:
   - "bash platform/scripts/e2e.sh was not run to completion: ports 8000 and 3000 were held by the operator's own dev servers (uvicorn and `npm run dev`, started from VS Code terminals at 16:22). The script correctly refuses busy ports. The servers were not stopped because this agent did not start them. The new Playwright case for FE-CR-01 has therefore not been executed."
 findings_fixed: [BE-CR-01, BE-WR-06, FE-CR-01, FE-WR-09, BE-WR-03, BE-WR-04]
@@ -76,7 +76,7 @@ All six targeted findings are fixed and covered by tests. The backend and fronte
 ## Verification (actual results)
 - `platform/scripts/backend-gates.ps1`: exit 0. ruff and ruff format are clean, mypy --strict reports no issues in 91 source files, alembic passes, **586 passed**. `backend-gates.sh` gave the same result.
 - `bash platform/scripts/frontend-gates.sh`: exit 0. eslint and tsc are clean, **96 passed** (16 files).
-- `bash platform/scripts/e2e.sh`: **NOT RUN**. It exited 1 immediately with "port 8000 is already in use". PIDs 34508 (uvicorn) and 17280 (next dev) belong to the operator's VS Code terminals. Those servers run without reload, so they still serve the code from before these fixes. To finish verification, stop them and run `bash platform/scripts/e2e.sh`.
+- `bash platform/scripts/e2e.sh`: **PASSED** (orchestrator, after the operator stopped the dev servers): smoke-proxy 11/11, Playwright 2/2 incl. "cookie present but session invalid: the login form stays reachable (FE-CR-01)". Earlier attempt: NOT RUN. It exited 1 immediately with "port 8000 is already in use". PIDs 34508 (uvicorn) and 17280 (next dev) belong to the operator's VS Code terminals. Those servers run without reload, so they still serve the code from before these fixes. To finish verification, stop them and run `bash platform/scripts/e2e.sh`.
 
 ## Known Stubs
 None.

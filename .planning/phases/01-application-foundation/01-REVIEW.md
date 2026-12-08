@@ -283,7 +283,7 @@ I reviewed the committed (HEAD `d0f56cc`) versions of the Phase 1 frontend, comp
 
 ### FE-CR-01: Stale session cookie causes an infinite /login <-> / redirect loop (user locked out)
 
-**Status:** fixed in 96e7ce5 (tests da717cd, quick task 261208-n6d; Playwright case added but not yet run, see 261208-n6d-SUMMARY)
+**Status:** fixed in 96e7ce5 (tests da717cd, quick task 261208-n6d; Playwright case passes in e2e.sh)
 
 **File:** `platform/frontend/src/lib/proxy-logic.ts:11`, `platform/frontend/src/proxy.ts:10-15`, `platform/frontend/src/lib/api/client.ts:14-22`, `platform/frontend/src/components/app-sidebar.tsx:91-99`
 

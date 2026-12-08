@@ -104,7 +104,6 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 - Outbound AI client (later phase): resolve the `base_url` host at connect time and on every redirect; refuse private, loopback (outside dev), link-local and metadata addresses before sending the decrypted key. `validate_base_url` only checks IP-literal hosts (review BE-WR-03, quick task 261208-n6d).
-- Run `bash platform/scripts/e2e.sh` to verify the new FE-CR-01 Playwright case (quick task 261208-n6d could not run it: ports 3000/8000 were held by the operator's VS Code dev servers).
 
 ### Blockers/Concerns
 
@@ -118,7 +117,7 @@ Recent decisions affecting current work:
 
 | ID | Task | Findings | Commits | Status |
 |----|------|----------|---------|--------|
-| 261208-n6d | Fix Phase 1 review criticals before Phase 3 | BE-CR-01, BE-WR-06, FE-CR-01, FE-WR-09, BE-WR-03, BE-WR-04 | f22e66e, 94f470a, da717cd, 96e7ce5, b4ec2e7, 86fd6c7 | incomplete: code + backend/frontend gates done; e2e not run (ports busy) |
+| 261208-n6d | Fix Phase 1 review criticals before Phase 3 | BE-CR-01, BE-WR-06, FE-CR-01, FE-WR-09, BE-WR-03, BE-WR-04 | f22e66e, 94f470a, da717cd, 96e7ce5, b4ec2e7, 86fd6c7 | complete: backend 586, frontend 96, e2e 11/11 smoke + 2/2 Playwright |
 
 ## Deferred Items
 
