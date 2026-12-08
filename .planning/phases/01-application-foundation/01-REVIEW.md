@@ -53,6 +53,8 @@ Finally, the "write-only secret" guarantee for the AI key can be bypassed by re-
 
 ### BE-CR-01: Request transaction commits after the response is sent (acknowledged writes may be lost; read-after-write race)
 
+**Status:** fixed in 94f470a (tests f22e66e, quick task 261208-n6d)
+
 **File:** `platform/backend/src/aiscp/core/db.py:86-89` (used via `Depends(get_db)` at `identity/router.py:29`, `settings/router.py:41`, `identity/dependencies.py:34`)
 **Issue:** `get_db` yields inside `session_scope()`, which calls `session.commit()` after the
 `yield`. In FastAPI 0.165.2 (verified in the installed `fastapi/routing.py`, lines 157-163), a
@@ -112,6 +114,8 @@ equalise timing. Update ADR 0003 to match whatever is chosen.
 
 ### BE-WR-03: Stored AI API key is not bound to its destination; `base_url` can be re-pointed to exfiltrate it
 
+**Status:** fixed in 86fd6c7 (tests b4ec2e7, quick task 261208-n6d; literal-host checks only, resolve-time SSRF checks remain a TODO for the outbound AI client)
+
 **File:** `platform/backend/src/aiscp/settings/service.py:239-254`, `settings/schemas.py:65-86`
 **Issue:** `PUT /settings/ai-provider` can change `provider` and `base_url` without re-supplying
 `api_key`, and the stored key is kept. `validate_base_url` accepts any `https` host, including
@@ -125,6 +129,8 @@ That defeats the write-only secret design. It also gives an SSRF primitive from 
 redirects). Treat this as a blocker for the Phase 2 outbound client.
 
 ### BE-WR-04: `base_url` accepts query strings, so a key-in-URL is stored and returned in plaintext
+
+**Status:** fixed in 86fd6c7 (tests b4ec2e7, quick task 261208-n6d)
 
 **File:** `platform/backend/src/aiscp/settings/schemas.py:65-86`, `settings/schemas.py:180-186`
 **Issue:** `validate_base_url` rejects userinfo and fragments but allows `?query`. Gemini-style
@@ -145,6 +151,8 @@ and TRUNCATE, so it can never be purged. The log redaction pipeline does not app
 `record`, walk the metadata values and reject any string where `redact_text(v) != v`.
 
 ### BE-WR-06: `get_db` ignores `app.state.settings` (settings split-brain)
+
+**Status:** fixed in 94f470a (tests f22e66e, quick task 261208-n6d)
 
 **File:** `platform/backend/src/aiscp/core/db.py:86-89` vs `identity/dependencies.py:26-29`, `health/router.py:16-19`
 **Issue:** `app_settings` and `health_engine` use the `Settings` passed to `create_app(settings)`,
@@ -274,6 +282,8 @@ I reviewed the committed (HEAD `d0f56cc`) versions of the Phase 1 frontend, comp
 ## Critical Issues
 
 ### FE-CR-01: Stale session cookie causes an infinite /login <-> / redirect loop (user locked out)
+
+**Status:** fixed in 96e7ce5 (tests da717cd, quick task 261208-n6d; Playwright case added but not yet run, see 261208-n6d-SUMMARY)
 
 **File:** `platform/frontend/src/lib/proxy-logic.ts:11`, `platform/frontend/src/proxy.ts:10-15`, `platform/frontend/src/lib/api/client.ts:14-22`, `platform/frontend/src/components/app-sidebar.tsx:91-99`
 
@@ -414,6 +424,8 @@ catch { <# not ready yet: refused / 503 / timeout #> }
 Alternatively, add `#Requires -Version 5.1` together with an explicit `$PSVersionTable` check.
 
 ### FE-WR-09: Logout clears the query cache before navigating, which triggers a 401 refetch and a competing hard redirect
+
+**Status:** fixed in 96e7ce5 (tests da717cd, quick task 261208-n6d)
 
 **File:** `platform/frontend/src/components/app-sidebar.tsx:97-99`
 
