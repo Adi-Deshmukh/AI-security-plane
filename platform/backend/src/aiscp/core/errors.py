@@ -101,13 +101,14 @@ class TooManyRequestsError(AppError):
         *,
         retry_after_seconds: int | None = None,
         headers: Mapping[str, str] | None = None,
+        extra: Mapping[str, Any] | None = None,
     ):
         merged = dict(headers or {})
         if retry_after_seconds is not None:
             if retry_after_seconds < 0:
                 raise ValueError("retry_after_seconds must not be negative")
             merged["Retry-After"] = str(retry_after_seconds)
-        super().__init__(detail, headers=merged)
+        super().__init__(detail, headers=merged, extra=extra)
 
 
 def request_id_for(request: Request) -> str:

@@ -62,6 +62,10 @@ def _strip_secret(value: SecretStr) -> SecretStr:
     stripped = value.get_secret_value().strip()
     if len(stripped) > MAX_SECRET_LENGTH:
         raise ValueError(f"must be at most {MAX_SECRET_LENGTH} characters")
+    # Secrets are sent as HTTP header values: reject anything else when saved (WR-09). The
+    # message is fixed and never names the offending character or its position.
+    if not all("!" <= ch <= "~" for ch in stripped):
+        raise ValueError("must contain only printable ASCII characters without spaces")
     return SecretStr(stripped)
 
 

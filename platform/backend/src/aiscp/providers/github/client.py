@@ -4,6 +4,7 @@ Tokens are passed as ``SecretStr``, injected only into outbound request headers,
 logged, persisted or returned. Error paths emit generic messages without upstream headers.
 """
 
+import time
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -18,6 +19,8 @@ from aiscp.providers.base import (
     ProviderAuthError,
     ProviderNotFoundError,
     ProviderPermissionError,
+    ProviderRateLimitedError,
+    ProviderTokenFormatError,
     ProviderUnavailableError,
     RemoteCommit,
     RemoteRepository,
@@ -51,6 +54,41 @@ def _classify_token(token: SecretStr) -> TokenKind:
         return "unknown"
     finally:
         del raw
+
+
+def _is_header_safe_token(raw: str) -> bool:
+    """True when every character is visible ASCII (``!``..``~``): safe as a header value."""
+    return bool(raw) and all("!" <= ch <= "~" for ch in raw)
+
+
+def _parse_non_negative_int(raw: str | None) -> int | None:
+    if raw is None or not raw.strip().isdigit():
+        return None
+    return int(raw.strip())
+
+
+def _rate_limit_error(response: httpx.Response) -> ProviderRateLimitedError | None:
+    """Classify GitHub primary/secondary rate limiting (WR-02); ``None`` if not throttled."""
+    status = response.status_code
+    if status not in (403, 429):
+        return None
+    headers = response.headers
+    retry_after = _parse_non_negative_int(headers.get("retry-after"))
+    exhausted = headers.get("x-ratelimit-remaining") == "0"
+    if retry_after is None and exhausted:
+        reset_at = _parse_non_negative_int(headers.get("x-ratelimit-reset"))
+        if reset_at is not None:
+            retry_after = max(1, reset_at - int(time.time()))
+    if status == 429 or exhausted or "retry-after" in headers:
+        return ProviderRateLimitedError(retry_after=retry_after)
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+    message = payload.get("message") if isinstance(payload, Mapping) else None
+    if isinstance(message, str) and "rate limit" in message.lower():
+        return ProviderRateLimitedError(retry_after=retry_after)
+    return None
 
 
 def _parse_expiration_header(raw: str | None) -> datetime | None:
@@ -216,6 +254,10 @@ class GitHubClient:
 
     @staticmethod
     def _headers(token: SecretStr) -> dict[str, str]:
+        # Reject before building the request: httpx would raise UnicodeEncodeError whose
+        # message names the offending character of the secret and its position (WR-09).
+        if not _is_header_safe_token(token.get_secret_value()):
+            raise ProviderTokenFormatError
         return {
             "Authorization": f"Bearer {token.get_secret_value()}",
             "Accept": "application/vnd.github+json",
@@ -232,8 +274,13 @@ class GitHubClient:
         *,
         params: Mapping[str, str | int] | None = None,
     ) -> httpx.Response:
+        headers = self._headers(token)
         try:
-            response = client.request(method, path, headers=self._headers(token), params=params)
+            response = client.request(method, path, headers=headers, params=params)
+        except UnicodeError:
+            # Never log the exception: its message can quote request text.
+            _log.warning("github_api_request_encoding_error", path=path)
+            raise ProviderUnavailableError("Could not build the GitHub API request.") from None
         except httpx.HTTPError as exc:
             _log.warning("github_api_network_error", path=path, error_type=type(exc).__name__)
             raise ProviderUnavailableError("Could not reach GitHub API.") from None
@@ -243,13 +290,14 @@ class GitHubClient:
 
     @staticmethod
     def _raise_for_status(response: httpx.Response) -> None:
+        rate_limited = _rate_limit_error(response)
+        if rate_limited is not None:
+            raise rate_limited
         if response.status_code == 401:
             raise ProviderAuthError(
                 "GitHub rejected the configured token. Check that it is valid and not expired."
             )
         if response.status_code == 403:
-            if response.headers.get("x-ratelimit-remaining") == "0":
-                raise ProviderPermissionError("GitHub API rate limit exceeded. Try again later.")
             raise ProviderPermissionError("GitHub denied access with the configured token.")
         if response.status_code == 404:
             raise ProviderNotFoundError(
@@ -265,8 +313,14 @@ class GitHubClient:
         try:
             with self._client() as client:
                 response = self._request(client, "GET", "/user", token)
+        except ProviderTokenFormatError as exc:
+            return GitHubTokenValidation(valid=False, status="invalid", detail=str(exc))
         except ProviderUnavailableError as exc:
             return GitHubTokenValidation(valid=False, status="unreachable", detail=str(exc))
+
+        rate_limited = _rate_limit_error(response)
+        if rate_limited is not None:
+            raise rate_limited
 
         if response.status_code == 401:
             return GitHubTokenValidation(
@@ -277,12 +331,11 @@ class GitHubClient:
                 ),
             )
         if response.status_code == 403:
-            detail = (
-                "GitHub API rate limit exceeded. Try again later."
-                if response.headers.get("x-ratelimit-remaining") == "0"
-                else "GitHub denied access with the configured token."
+            return GitHubTokenValidation(
+                valid=False,
+                status="invalid",
+                detail="GitHub denied access with the configured token.",
             )
-            return GitHubTokenValidation(valid=False, status="invalid", detail=detail)
         if response.status_code >= 400:
             return GitHubTokenValidation(
                 valid=False,
@@ -420,6 +473,8 @@ class GitHubClient:
                 params={"sha": branch, "per_page": 1},
             )
             # 409 ("Git Repository is empty.") or 404 (empty/unborn branch) -> no commits yet.
+            # Every other failure (denied, rate limited, unavailable) raises: the caller must
+            # not mistake it for an empty repository and erase its stored commit (WR-03).
             if response.status_code in {404, 409}:
                 return None
             self._raise_for_status(response)

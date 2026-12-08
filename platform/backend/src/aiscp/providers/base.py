@@ -19,8 +19,37 @@ class ProviderAuthError(ProviderError):
     """The configured provider credential was rejected (HTTP 401)."""
 
 
+class ProviderTokenFormatError(ProviderAuthError):
+    """The stored token contains characters that cannot be sent in an HTTP header (WR-09).
+
+    Raised before any request is built. The message is fixed and never contains token text.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The configured GitHub token contains invalid characters. Re-enter it in Settings."
+        )
+
+
 class ProviderPermissionError(ProviderError):
-    """The credential lacks permission or hit an upstream rate limit (HTTP 403)."""
+    """The credential lacks permission for the resource (HTTP 403, not a rate limit)."""
+
+
+class ProviderRateLimitedError(ProviderError):
+    """The provider throttled the request (primary/secondary rate limit, HTTP 403/429).
+
+    This is temporary: it must never be recorded as lost access or an invalid token (WR-02).
+    ``retry_after`` is the number of seconds to wait, when the provider says so.
+    """
+
+    def __init__(
+        self,
+        message: str = "GitHub API rate limit exceeded. Try again later.",
+        *,
+        retry_after: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class ProviderNotFoundError(ProviderError):

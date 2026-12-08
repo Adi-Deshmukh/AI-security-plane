@@ -1,5 +1,6 @@
 """Unit tests for GitHub provider client and strict clone URL validation."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 import httpx
@@ -368,7 +369,7 @@ def test_rate_limits_raise_provider_rate_limited_error(
         return httpx.Response(status_code, json=body, headers=resolved)
 
     client = GitHubClient(transport=httpx.MockTransport(handler))
-    calls = [
+    calls: list[Callable[[], object]] = [
         lambda: client.get_repository_by_id(SecretStr("ghp_abc"), 1),
         lambda: client.get_repository_by_name(SecretStr("ghp_abc"), "acme", "app"),
         lambda: client.list_repositories(SecretStr("ghp_abc")),

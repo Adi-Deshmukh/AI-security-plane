@@ -23,6 +23,7 @@ from aiscp.core.errors import (
     ConflictError,
     ForbiddenError,
     NotFoundError,
+    TooManyRequestsError,
 )
 from aiscp.core.scope import Scope
 from aiscp.providers.base import (
@@ -30,6 +31,7 @@ from aiscp.providers.base import (
     ProviderAuthError,
     ProviderNotFoundError,
     ProviderPermissionError,
+    ProviderRateLimitedError,
     ProviderUnavailableError,
     RemoteCommit,
     RemoteRepository,
@@ -93,6 +95,15 @@ def _to_out(row: Repository) -> RepositoryOut:
     )
 
 
+def _rate_limited(exc: ProviderRateLimitedError) -> TooManyRequestsError:
+    """Map a provider throttle to a 429 problem. Nothing is persisted for it (WR-02)."""
+    return TooManyRequestsError(
+        str(exc),
+        retry_after_seconds=exc.retry_after,
+        extra={"code": "github_rate_limited"},
+    )
+
+
 class RepositoryService:
     def __init__(
         self,
@@ -145,7 +156,10 @@ class RepositoryService:
             )
 
         token = self._require_github_token(scope)
-        result = self._provider.validate_token(token)
+        try:
+            result = self._provider.validate_token(token)
+        except ProviderRateLimitedError as exc:
+            raise _rate_limited(exc) from None
         self._audit.record(
             organization_id=scope,
             action=AuditAction.GITHUB_TOKEN_VALIDATED,
@@ -184,6 +198,8 @@ class RepositoryService:
         token = self._require_github_token(scope)
         try:
             remote_repos = self._provider.list_repositories(token, query=query)
+        except ProviderRateLimitedError as exc:
+            raise _rate_limited(exc) from None
         except ProviderAuthError as exc:
             raise BadRequestError(str(exc), extra={"code": "github_token_invalid"}) from None
         except ProviderPermissionError as exc:
@@ -236,6 +252,8 @@ class RepositoryService:
                 else:
                     raise BadRequestError("Repository identifier is required.")
                 remote = self._provider.get_repository_by_name(token, owner, name)
+        except ProviderRateLimitedError as exc:
+            raise _rate_limited(exc) from None
         except ProviderAuthError as exc:
             raise BadRequestError(str(exc), extra={"code": "github_token_invalid"}) from None
         except ProviderPermissionError as exc:
@@ -271,12 +289,19 @@ class RepositoryService:
     def _fetch_latest_commit(
         self, token: SecretStr, remote: RemoteRepository
     ) -> RemoteCommit | None:
+        """Latest commit for a new import; ``None`` only for an empty repository (WR-03)."""
         try:
             return self._provider.get_latest_commit(
                 token, remote.owner, remote.name, remote.default_branch
             )
-        except ProviderNotFoundError, ProviderPermissionError:
+        except ProviderNotFoundError:
             return None
+        except ProviderRateLimitedError as exc:
+            raise _rate_limited(exc) from None
+        except ProviderPermissionError:
+            raise ForbiddenError(
+                "The configured GitHub token cannot read this repository's commits."
+            ) from None
         except ProviderAuthError as exc:
             raise BadRequestError(str(exc), extra={"code": "github_token_invalid"}) from None
         except ProviderUnavailableError as exc:
@@ -374,26 +399,19 @@ class RepositoryService:
             return self._finish_sync(scope, row, request_id)
 
         token = self._require_github_token(scope)
+        # Throttling and unreachable upstreams raise without touching the row: they say
+        # nothing about the repository or the token (WR-02). Stored commit data is only ever
+        # replaced by a successful lookup (WR-03).
         try:
             remote = self._provider.get_repository_by_id(token, row.provider_repo_id)
+        except ProviderRateLimitedError as exc:
+            raise _rate_limited(exc) from None
         except ProviderAuthError:
-            row.connection_status = ConnectionStatus.ERROR.value
-            row.can_read = False
-            row.can_write = False
-            row.last_synced_at = datetime.now(UTC)
-            return self._finish_sync(scope, row, request_id)
+            return self._record_sync_failure(scope, row, ConnectionStatus.TOKEN_INVALID, request_id)
         except ProviderPermissionError:
-            row.connection_status = ConnectionStatus.ACCESS_DENIED.value
-            row.can_read = False
-            row.can_write = False
-            row.last_synced_at = datetime.now(UTC)
-            return self._finish_sync(scope, row, request_id)
+            return self._record_sync_failure(scope, row, ConnectionStatus.ACCESS_DENIED, request_id)
         except ProviderNotFoundError:
-            row.connection_status = ConnectionStatus.NOT_FOUND.value
-            row.can_read = False
-            row.can_write = False
-            row.last_synced_at = datetime.now(UTC)
-            return self._finish_sync(scope, row, request_id)
+            return self._record_sync_failure(scope, row, ConnectionStatus.NOT_FOUND, request_id)
         except ProviderUnavailableError as exc:
             raise BadGatewayError(str(exc)) from None
 
@@ -404,7 +422,24 @@ class RepositoryService:
                 "GitHub returned a repository clone URL that failed validation."
             ) from None
 
-        latest_commit = self._fetch_latest_commit(token, remote)
+        commits_denied = False
+        latest_commit: RemoteCommit | None = None
+        try:
+            latest_commit = self._provider.get_latest_commit(
+                token, remote.owner, remote.name, remote.default_branch
+            )
+        except ProviderNotFoundError:
+            latest_commit = None  # empty repository / unborn default branch
+        except ProviderRateLimitedError as exc:
+            raise _rate_limited(exc) from None
+        except ProviderAuthError:
+            return self._record_sync_failure(scope, row, ConnectionStatus.TOKEN_INVALID, request_id)
+        except ProviderPermissionError:
+            # The repository is visible but its contents are not: not healthy, commit kept.
+            commits_denied = True
+        except ProviderUnavailableError as exc:
+            raise BadGatewayError(str(exc)) from None
+
         row.owner = remote.owner
         row.name = remote.name
         row.full_name = remote.full_name
@@ -412,8 +447,14 @@ class RepositoryService:
         row.html_url = remote.html_url
         row.default_branch = remote.default_branch
         row.is_private = remote.is_private
-        row.can_read = remote.can_read
         row.can_write = remote.can_write
+        row.last_synced_at = datetime.now(UTC)
+        if commits_denied:
+            row.can_read = False
+            row.connection_status = ConnectionStatus.ACCESS_DENIED.value
+            return self._finish_sync(scope, row, request_id)
+
+        row.can_read = remote.can_read
         row.connection_status = (
             ConnectionStatus.CONNECTED.value
             if remote.can_read
@@ -423,6 +464,19 @@ class RepositoryService:
         row.last_commit_message = latest_commit.message if latest_commit else None
         row.last_commit_author = latest_commit.author if latest_commit else None
         row.last_commit_at = latest_commit.committed_at if latest_commit else None
+        return self._finish_sync(scope, row, request_id)
+
+    def _record_sync_failure(
+        self,
+        scope: Scope,
+        row: Repository,
+        status: ConnectionStatus,
+        request_id: str | None,
+    ) -> RepositoryOut:
+        """Record a definitive access failure; the stored commit snapshot is left unchanged."""
+        row.connection_status = status.value
+        row.can_read = False
+        row.can_write = False
         row.last_synced_at = datetime.now(UTC)
         return self._finish_sync(scope, row, request_id)
 
