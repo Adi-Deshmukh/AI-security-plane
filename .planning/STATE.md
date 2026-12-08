@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-12-07T21:14:54.319Z"
-last_activity: 2026-12-08 - Roadmap created (5 phases, 53/53 v1 requirements mapped)
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-08T06:23:12.636Z"
+last_activity: 2026-12-08
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 10
-  completed_plans: 2
-  percent: 20
+  completed_plans: 3
+  percent: 30
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 1 of 5 (Application Foundation)
-Plan: 3 of 10 in current phase
-Status: In progress
-Last activity: 2026-12-08 - Completed 01-01 and 01-02 (foundation config; logging, errors, app factory)
+Plan: 4 of 10 in current phase
+Status: Ready to execute
+Last activity: 2026-12-08
 
-Progress: [██░░░░░░░░] 20%
+Progress: [███░░░░░░░] 30%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [██░░░░░░░░] 20%
 *Updated after each plan completion*
 | Phase 01 P01 | 25 min | 2 tasks | 21 files |
 | Phase 01 P02 | 45 min | 2 tasks | 10 files |
+| Phase 01 P03 | 40min | 2 tasks | 24 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-02: unhandled exceptions handled in outermost RequestContextMiddleware so 500s carry X-Request-ID; Exception handler kept as fallback
 - [Phase 1]: 01-02: log handler resolves sys.stderr at emit time and never dumps raw records; httpx/httpcore capped at WARNING
 - [Phase 1]: 01-02: redaction key rule is substring-based (over-masks by design); patterns include gh[pousr]_ and URL userinfo passwords
+- [Phase 01-03]: Migration names wrapped in op.f(): the ck naming convention double-prefixes explicit CHECK names otherwise, and alembic check cannot detect it
+- [Phase 01-03]: audit_events is append-only via row UPDATE/DELETE trigger plus statement TRUNCATE trigger; AuditService rejects secret-looking metadata keys recursively
+- [Phase 01-03]: Test DB URL guard shared in aiscp.devtools.with_db_lock; pytest session holds pg_advisory_lock(TEST_DB_LOCK_KEY) before resetting aiscp_test; gates run alembic check under the same lock
 
 ### Pending Todos
 
@@ -79,7 +83,7 @@ None yet.
 ### Blockers/Concerns
 
 - Docker Desktop installation in progress (needed for Postgres in Phase 1 and sandbox in Phase 4)
-- Verify in Phase 1: FastAPI 422 `input` echo of `SecretStr`; `__Host-` cookie on http://localhost; Postgres 18 image volume path
+- Verify in Phase 1: FastAPI 422 `input` echo of `SecretStr`; `__Host-` cookie on http://localhost (Postgres 18 volume path verified in 01-01: `/var/lib/postgresql`, PGDATA `/var/lib/postgresql/18/docker`; migrations run against it in 01-03)
 - Verify in Phase 2: SSE buffering through Next.js rewrites; Celery/billiard support for Python 3.14
 - Verify in Phase 4: Docker CLI timeout leaving containers running
 
@@ -91,6 +95,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-07T21:14:22.136Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-12-08T06:23:12.630Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

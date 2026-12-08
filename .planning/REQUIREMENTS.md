@@ -10,7 +10,7 @@
 - [x] **PLAT-01**: Operator can start PostgreSQL 18 for development and tests with one compose command; the database port is bound to 127.0.0.1 only and data lives in a named volume
 - [x] **PLAT-02**: Backend refuses to start when required configuration (database URL, encryption key ring, session secret) is missing or malformed, with an error that names the setting but never prints its value
 - [x] **PLAT-03**: Application-level secrets are read from environment variables / an env file that lives outside the repository; the repository only contains `.env.example`
-- [ ] **PLAT-04**: Database schema is created and evolved only through Alembic migrations (no `create_all`); `alembic check` passes in CI
+- [x] **PLAT-04**: Database schema is created and evolved only through Alembic migrations (no `create_all`); `alembic check` passes in CI
 - [ ] **PLAT-05**: `GET /api/v1/health/live` reports process liveness and `GET /api/v1/health/ready` reports database connectivity and migration-at-head status without authentication and without leaking configuration
 - [x] **PLAT-06**: Every API error is returned as a consistent JSON problem document (type, title, status, detail, request_id); unexpected errors return a generic 500 without stack traces or internal details; validation errors never echo submitted input
 - [x] **PLAT-07**: Backend emits structured JSON logs with a request ID per request; a redaction processor removes secrets (tokens, keys, passwords, cookies, authorization headers, known key formats) from all log output including third-party loggers
@@ -25,7 +25,7 @@
 - [ ] **AUTH-05**: Every non-public API route rejects unauthenticated requests with 401 (deny by default, verified by a test that enumerates all routes)
 - [ ] **AUTH-06**: State-changing requests are rejected unless they pass an Origin allow-list check and carry a valid CSRF token
 - [ ] **AUTH-07**: Repeated failed logins trigger a temporary lockout
-- [ ] **AUTH-08**: All data is scoped to a seeded organization (hidden in the UI) so multi-tenancy can be added without schema rework
+- [x] **AUTH-08**: All data is scoped to a seeded organization (hidden in the UI) so multi-tenancy can be added without schema rework
 
 ### Settings & Secrets
 
@@ -35,7 +35,7 @@
 - [ ] **SET-04**: Settings API never returns stored secret values — only metadata (configured yes/no, last updated); submitting an empty secret field leaves the stored secret unchanged; replacing and removing a secret are explicit actions
 - [ ] **SET-05**: Stored secrets never appear in API responses, logs, error messages or the browser DOM (verified by a canary-secret test)
 - [ ] **SET-06**: If a stored secret can no longer be decrypted (key lost/rotated), the settings page shows a "re-enter required" state instead of failing
-- [ ] **SET-07**: Credential create/replace/remove operations and logins are recorded in an append-only audit log
+- [x] **SET-07**: Credential create/replace/remove operations and logins are recorded in an append-only audit log
 
 ### Web Application Shell
 
@@ -121,7 +121,7 @@
 | PLAT-01 | Phase 1 | Complete |
 | PLAT-02 | Phase 1 | Complete |
 | PLAT-03 | Phase 1 | Complete |
-| PLAT-04 | Phase 1 | Pending |
+| PLAT-04 | Phase 1 | Complete |
 | PLAT-05 | Phase 1 | Pending |
 | PLAT-06 | Phase 1 | Complete |
 | PLAT-07 | Phase 1 | Complete |
@@ -133,14 +133,14 @@
 | AUTH-05 | Phase 1 | Pending |
 | AUTH-06 | Phase 1 | Pending |
 | AUTH-07 | Phase 1 | Pending |
-| AUTH-08 | Phase 1 | Pending |
+| AUTH-08 | Phase 1 | Complete |
 | SET-01 | Phase 1 | Pending |
 | SET-02 | Phase 1 | Pending |
 | SET-03 | Phase 1 | Pending |
 | SET-04 | Phase 1 | Pending |
 | SET-05 | Phase 1 | Pending |
 | SET-06 | Phase 1 | Pending |
-| SET-07 | Phase 1 | Pending |
+| SET-07 | Phase 1 | Complete |
 | UI-01 | Phase 1 | Pending |
 | UI-02 | Phase 1 | Pending |
 | UI-03 | Phase 1 | Pending |
