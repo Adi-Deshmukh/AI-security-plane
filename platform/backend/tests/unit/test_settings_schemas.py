@@ -3,7 +3,7 @@
 from typing import Any
 
 import pytest
-from pydantic import SecretStr, ValidationError
+from pydantic import BaseModel, SecretStr, ValidationError
 
 from aiscp.settings.schemas import (
     AIProviderConfigOut,
@@ -65,6 +65,15 @@ def test_credential_validation_error_does_not_echo_value() -> None:
         CredentialPut.model_validate({"value": CANARY + "x" * 4096})
     assert CANARY not in str(excinfo.value)
     assert CANARY not in repr(excinfo.value.errors())
+    assert CANARY not in excinfo.value.json()
+
+
+def test_ai_api_key_validation_error_does_not_echo_value() -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        AIProviderConfigUpdate.model_validate(_ai(api_key=CANARY + "k" * 4096))
+    assert CANARY not in str(excinfo.value)
+    assert CANARY not in repr(excinfo.value.errors())
+    assert CANARY not in excinfo.value.json()
 
 
 def test_credential_repr_hides_value() -> None:
@@ -230,7 +239,7 @@ def test_scanning_update_rejects_extra_fields() -> None:
     "schema",
     [CredentialMetadata, AIProviderConfigOut, ScanningPreferencesOut, SettingsOverview],
 )
-def test_response_schemas_have_no_secret_fields(schema: type) -> None:
+def test_response_schemas_have_no_secret_fields(schema: type[BaseModel]) -> None:
     fields = set(schema.model_fields)
     for forbidden in ("value", "api_key", "ciphertext", "nonce", "key_id", "secret", "token"):
         assert forbidden not in fields
@@ -238,9 +247,3 @@ def test_response_schemas_have_no_secret_fields(schema: type) -> None:
 
 def test_credential_metadata_fields() -> None:
     assert set(CredentialMetadata.model_fields) == {"kind", "configured", "status", "updated_at"}
-
-
-def test_request_and_response_classes_are_distinct() -> None:
-    assert CredentialPut is not CredentialMetadata
-    assert AIProviderConfigUpdate is not AIProviderConfigOut
-    assert ScanningPreferencesUpdate is not ScanningPreferencesOut
