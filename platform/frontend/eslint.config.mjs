@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Playwright output (traces, HTML report) is generated, never linted.
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 
