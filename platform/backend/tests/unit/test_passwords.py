@@ -49,16 +49,21 @@ def test_needs_rehash_detects_weaker_parameters() -> None:
 
 def test_dummy_verify_runs_a_real_verify(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
-    real_verify = passwords._hasher.verify
+    results: list[bool] = []
+    real_verify = passwords.verify_password
 
     def spy(hash_: str, password: str) -> bool:
         calls.append(hash_)
-        return real_verify(hash_, password)
+        result = real_verify(hash_, password)
+        results.append(result)
+        return result
 
-    monkeypatch.setattr(passwords._hasher, "verify", spy)
-    assert dummy_verify() is None
-    assert dummy_verify() is None
+    monkeypatch.setattr(passwords, "verify_password", spy)
+    dummy_verify()
+    dummy_verify()
     assert len(calls) == 2
+    # A real argon2 verification ran (and failed), not a short-circuit.
+    assert results == [False, False]
     assert calls[0].startswith("$argon2id$")
     # The dummy hash is created once and reused.
     assert calls[0] == calls[1]
@@ -99,8 +104,9 @@ def test_policy_rejects_deny_listed_passwords_case_insensitively(password: str) 
 
 def test_policy_rejects_password_equal_to_email_local_part() -> None:
     with pytest.raises(WeakPasswordError) as excinfo:
-        validate_password_policy("Administrator", "administrator@example.com")
-    assert "Administrator" not in str(excinfo.value)
+        validate_password_policy("Jane.Doe.SecOps", "jane.doe.secops@example.com")
+    assert "Jane.Doe.SecOps" not in str(excinfo.value)
+    assert "email" in str(excinfo.value)
 
 
 def test_deny_list_has_about_twenty_entries() -> None:
