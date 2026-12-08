@@ -14,6 +14,8 @@ from aiscp.core.config import Settings, get_settings
 from aiscp.core.errors import install_exception_handlers
 from aiscp.core.logging import configure_logging
 from aiscp.core.middleware import RequestContextMiddleware, TrustedHostProblemMiddleware
+from aiscp.core.origin import OriginCheckMiddleware
+from aiscp.core.security_headers import SecurityHeadersMiddleware
 from aiscp.health.router import router as health_router
 
 API_TITLE = "AI Security Control Plane API"
@@ -41,6 +43,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Starlette's add_middleware prepends: the LAST middleware added is the OUTERMOST.
     app.add_middleware(TrustedHostProblemMiddleware, allowed_hosts=settings.allowed_hosts)
     # --- inner middleware (add before RequestContextMiddleware) ---
+    # Resulting outer -> inner chain: RequestContext -> SecurityHeaders -> OriginCheck -> host
+    # check -> app. SecurityHeaders wraps OriginCheck so origin rejections get nosniff/no-store;
+    # RequestContext is outermost so every rejection carries X-Request-ID.
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
 
     # --- routers ---

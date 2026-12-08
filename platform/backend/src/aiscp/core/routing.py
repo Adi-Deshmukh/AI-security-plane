@@ -8,9 +8,23 @@ without a session.
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 
 def public_router(**kwargs: Any) -> APIRouter:
     """A router with no authentication dependency. Use sparingly."""
     return APIRouter(**kwargs)
+
+
+def protected_router(**kwargs: Any) -> APIRouter:
+    """A router whose every route requires a session and (for unsafe methods) a CSRF token.
+
+    Extra ``dependencies`` run after the session and CSRF checks.
+    """
+    # Imported here so aiscp.core does not import the identity domain at module load.
+    from aiscp.identity.dependencies import require_csrf, require_session
+
+    extra = list(kwargs.pop("dependencies", None) or [])
+    return APIRouter(
+        dependencies=[Depends(require_session), Depends(require_csrf), *extra], **kwargs
+    )

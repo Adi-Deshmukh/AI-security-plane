@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 from fastapi import FastAPI, Response
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from aiscp.core.routing import protected_router
@@ -43,13 +43,32 @@ def _fill(path: str) -> str:
     return _PARAM.sub(value, path)
 
 
+def route_paths(app: FastAPI) -> list[tuple[str, frozenset[str], bool]]:
+    """(effective path, methods, is APIRoute) for every route, walking included routers.
+
+    FastAPI >= 0.137 keeps included routers as a tree in ``app.routes``; ``iter_route_contexts``
+    resolves each leaf to its effective (prefixed) path.
+    """
+    found = []
+    for context in iter_route_contexts(app.routes):
+        path = context.path
+        assert path is not None, f"route without a path: {context.original_route!r}"
+        methods = frozenset(context.methods or ())
+        found.append((path, methods, isinstance(context.original_route, APIRoute)))
+    return found
+
+
 def api_endpoints(app: FastAPI) -> set[tuple[str, str]]:
-    return {
-        (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute) and route.path.startswith("/api")
-        for method in route.methods
-    }
+    endpoints: set[tuple[str, str]] = set()
+    for path, methods, is_api_route in route_paths(app):
+        if path.startswith("/api"):
+            assert is_api_route, f"non-APIRoute under /api: {path}"
+            endpoints.update((method, path) for method in methods)
+    return endpoints
+
+
+def non_api_paths(app: FastAPI) -> set[str]:
+    return {path for path, _, _ in route_paths(app) if not path.startswith("/api")}
 
 
 def test_public_set_is_mounted(app: FastAPI) -> None:
@@ -63,7 +82,9 @@ def test_every_non_public_api_route_requires_a_session(client: TestClient, app: 
     for method, path in sorted(api_endpoints(app)):
         if (method, path) in PUBLIC:
             continue
-        body = {} if method in {"POST", "PUT", "PATCH", "DELETE"} else None
+        body: dict[str, object] | None = (
+            {} if method in {"POST", "PUT", "PATCH", "DELETE"} else None
+        )
         response = client.request(method, _fill(path), json=body)
         assert response.status_code == 401, f"{method} {path} -> {response.status_code}"
         checked += 1
@@ -90,16 +111,17 @@ def test_protected_router_routes_are_401_automatically(app: FastAPI, client: Tes
 
 
 def test_non_api_routes_are_only_docs(app: FastAPI) -> None:
-    other = {route.path for route in app.routes if not route.path.startswith("/api")}
+    other = non_api_paths(app)
     assert other <= DOCS_PATHS
+    assert "/openapi.json" in other
 
 
 def test_production_exposes_no_non_api_routes(
     make_settings: SettingsFactory, migrated_database: str
 ) -> None:
     production = create_app(make_settings(env="production", cookie_secure=True))
-    other = {route.path for route in production.routes if not route.path.startswith("/api")}
-    assert other == set()
+    assert non_api_paths(production) == set()
+    assert api_endpoints(production) >= MOUNTED_PUBLIC
 
 
 @pytest.mark.parametrize(("method", "path"), sorted(PUBLIC))
