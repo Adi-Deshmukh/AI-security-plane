@@ -17,6 +17,8 @@ from aiscp.core.middleware import RequestContextMiddleware, TrustedHostProblemMi
 from aiscp.core.origin import OriginCheckMiddleware
 from aiscp.core.security_headers import SecurityHeadersMiddleware
 from aiscp.health.router import router as health_router
+from aiscp.identity.router import protected as auth_protected_router
+from aiscp.identity.router import public as auth_public_router
 
 API_TITLE = "AI Security Control Plane API"
 API_VERSION = "0.1.0"
@@ -54,5 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Every router MUST be created with aiscp.core.routing.public_router() or protected_router().
     # A public addition must also be added to PUBLIC in tests/api/test_route_security.py.
     app.include_router(health_router, prefix=API_PREFIX)
+    app.include_router(auth_public_router, prefix=API_PREFIX)
+    app.include_router(auth_protected_router, prefix=API_PREFIX)
 
     return app

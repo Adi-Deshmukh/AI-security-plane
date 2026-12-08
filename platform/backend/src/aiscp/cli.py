@@ -6,8 +6,10 @@ returns the process exit code.
 
 import argparse
 import getpass
+import json
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from aiscp.core.config import ConfigError, load_settings
 from aiscp.core.db import session_scope
@@ -71,7 +73,38 @@ def _register_create_admin(subparsers: Subparsers) -> None:
     parser.set_defaults(handler=_create_admin)
 
 
-REGISTRARS: list[Callable[[Subparsers], None]] = [_register_check_config, _register_create_admin]
+def _export_openapi(args: argparse.Namespace) -> int:
+    """Write the OpenAPI document (sorted keys, LF). Builds the app only; never touches the DB."""
+    from aiscp.main import create_app  # deferred: the other subcommands do not need FastAPI
+
+    try:
+        settings = load_settings()
+    except ConfigError as err:
+        print(str(err), file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    document = create_app(settings).openapi()
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(f"OpenAPI document written to {out}")
+    return 0
+
+
+def _register_export_openapi(subparsers: Subparsers) -> None:
+    parser = subparsers.add_parser(
+        "export-openapi", help="write the API's OpenAPI JSON (for frontend type generation)"
+    )
+    parser.add_argument("--out", required=True, help="output file path")
+    parser.set_defaults(handler=_export_openapi)
+
+
+REGISTRARS: list[Callable[[Subparsers], None]] = [
+    _register_check_config,
+    _register_create_admin,
+    _register_export_openapi,
+]
 
 
 def build_parser() -> argparse.ArgumentParser:
