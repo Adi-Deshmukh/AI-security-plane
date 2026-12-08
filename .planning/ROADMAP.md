@@ -40,7 +40,7 @@ Plans:
 - [x] 01-07-PLAN.md — Settings API + canary-secret test (W5)
 - [x] 01-08-PLAN.md — Next.js shell: login, sidebar, health dashboard, placeholders, frontend gates (W5)
 - [x] 01-09-PLAN.md — Settings page + dashboard configuration card (W6)
-- [ ] 01-10-PLAN.md — Full-stack e2e (proxy smoke + Playwright DOM canary), ADRs 0001-0005, operator walkthrough (W7) — Tasks 1-2 done; awaiting operator verification (Task 3)
+- [x] 01-10-PLAN.md — Full-stack e2e (proxy smoke + Playwright DOM canary), ADRs 0001-0005, operator walkthrough (W7)
 **UI hint**: yes
 
 ### Phase 2: GitHub Repositories & Pipeline Core
@@ -104,7 +104,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Application Foundation | 9/10 | In Progress (01-10 awaiting operator verification)|  |
+| 1. Application Foundation | 10/10 | Verifying |  |
 | 2. GitHub Repositories & Pipeline Core | 0/TBD | Not started | - |
 | 3. Scanning & Findings Dashboard | 0/TBD | Not started | - |
 | 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |

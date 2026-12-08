@@ -64,13 +64,13 @@ key-decisions:
 metrics:
   duration: ~75 min
   completed: 2026-12-08
-  tasks: 2 of 3 (Task 3 awaiting operator verification)
+  tasks: 3 of 3
   tests: backend 483 passed (up from 458), frontend 83 passed, Playwright 1 passed, smoke 11/11
 ---
 
 # Phase 1 Plan 10: Walking-skeleton E2E, run scripts and ADRs Summary
 
-The full stack is now proven end to end by one command. `bash platform/scripts/e2e.sh` resets an isolated `aiscp_e2e` database and creates the admin with an in-memory password through `create-admin --password-stdin`. It starts uvicorn and a production Next build, then drives the API through the Next `/api` rewrite (11-step smoke check). Finally Playwright runs a real Chromium session that checks the secret canaries never appear in any response body, the DOM or web storage. ADRs 0001-0005 and an honest README document the result. **Task 3 (operator walkthrough) is awaiting operator verification. The plan is not complete.**
+The full stack is now proven end to end by one command. `bash platform/scripts/e2e.sh` resets an isolated `aiscp_e2e` database and creates the admin with an in-memory password through `create-admin --password-stdin`. It starts uvicorn and a production Next build, then drives the API through the Next `/api` rewrite (11-step smoke check). Finally Playwright runs a real Chromium session that checks the secret canaries never appear in any response body, the DOM or web storage. ADRs 0001-0005 and an honest README document the result. Task 3 (operator walkthrough) was approved by the operator on 2026-12-08. The plan is complete.
 
 ## Tasks
 
@@ -78,7 +78,7 @@ The full stack is now proven end to end by one command. `bash platform/scripts/e
 |---|------|--------|---------|
 | 1 | Non-interactive admin creation, run scripts, proxy smoke check | Done | `8f28cc7` (RED tests), `72d71c3` (GREEN) |
 | 2 | Playwright E2E, one-command e2e script, ADRs and docs | Done | `fba21d4` (E2E + scripts), `0fa540c` (ADRs + README) |
-| 3 | Operator walkthrough of the running stack (checkpoint:human-verify, blocking) | **Awaiting operator verification** | - |
+| 3 | Operator walkthrough of the running stack (checkpoint:human-verify, blocking) | Approved by operator (2026-12-08) | - |
 
 ## Verification evidence (actual command output)
 
@@ -135,7 +135,7 @@ The full stack is now proven end to end by one command. `bash platform/scripts/e
 
 - `@playwright/test@~1.65.2` (resolved 1.65.2) and the Playwright Chromium headless shell (`npx playwright install chromium`, chromium-headless-shell v1255). Both are on the operator-approved list from the 01-08 Task 1 checkpoint. `npm install` reported 0 vulnerabilities. Nothing else was installed.
 
-## Task 3: Operator walkthrough (awaiting operator verification)
+## Task 3: Operator walkthrough (approved)
 
 The stack is **not running**. All servers started by the e2e runs were stopped, and ports 3000 and 8000 are free. Operator steps:
 
@@ -147,7 +147,7 @@ The stack is **not running**. All servers started by the e2e runs were stopped, 
 6. Check light and dark themes for contrast. There should be no gradients or decorative animation.
 7. Log out. You should be back on /login, and visiting /settings should redirect to /login.
 
-Operator response: _pending_.
+Operator response: "approved" (2026-12-08).
 
 ## Known Stubs
 

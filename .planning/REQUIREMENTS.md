@@ -39,11 +39,11 @@
 
 ### Web Application Shell
 
-- [ ] **UI-01**: Operator sees a login page and, after login, an authenticated application layout with sidebar navigation (Dashboard, Repositories, Findings, Pipelines, Settings)
+- [x] **UI-01**: Operator sees a login page and, after login, an authenticated application layout with sidebar navigation (Dashboard, Repositories, Findings, Pipelines, Settings)
 - [x] **UI-02**: Dashboard shell shows real system status (backend health, which settings are configured) and honest empty states — no fake metrics
 - [x] **UI-03**: Settings page lets the operator manage GitHub token, AI provider/key/model and scanning preferences with write-only secret fields and clear configured/not-configured status
-- [ ] **UI-04**: Repositories, Findings and Pipelines pages exist as clearly labelled placeholders stating the feature is not yet implemented
-- [ ] **UI-05**: Frontend talks to the backend through a same-origin `/api` proxy; unauthenticated users are redirected to login, and the backend remains the authority for access control
+- [x] **UI-04**: Repositories, Findings and Pipelines pages exist as clearly labelled placeholders stating the feature is not yet implemented
+- [x] **UI-05**: Frontend talks to the backend through a same-origin `/api` proxy; unauthenticated users are redirected to login, and the backend remains the authority for access control
 
 ### Repositories (GitHub)
 
@@ -141,11 +141,11 @@
 | SET-05 | Phase 1 | Complete (API/errors/logs/DB canary 01-07; browser DOM, web storage and all response bodies canary via Playwright 01-10) |
 | SET-06 | Phase 1 | Complete |
 | SET-07 | Phase 1 | Complete |
-| UI-01 | Phase 1 | Pending operator walkthrough (automated Playwright E2E passed in 01-10) |
+| UI-01 | Phase 1 | Complete (Playwright E2E 01-10; operator walkthrough approved 2026-12-08) |
 | UI-02 | Phase 1 | Complete |
 | UI-03 | Phase 1 | Complete |
-| UI-04 | Phase 1 | Pending |
-| UI-05 | Phase 1 | Pending operator walkthrough (proxy smoke + Playwright passed in 01-10) |
+| UI-04 | Phase 1 | Complete (placeholder pages 01-08) |
+| UI-05 | Phase 1 | Complete (proxy smoke + Playwright 01-10; operator walkthrough approved 2026-12-08) |
 | REPO-01 | Phase 2 | Pending |
 | REPO-02 | Phase 2 | Pending |
 | REPO-03 | Phase 2 | Pending |
