@@ -398,6 +398,12 @@ def test_test_only_scan_override_and_hold_rejected_outside_test_e2e_db(
     monkeypatch.setenv("AISCP_SCAN_TEST_HOLD_SECONDS", "2.5")
     err2 = _load_error()
     _assert_no_leak(err2, secret_pw, "postgresql+psycopg://")
+    monkeypatch.delenv("AISCP_SCAN_TEST_HOLD_SECONDS")
+
+    monkeypatch.setenv("AISCP_REMEDIATION_TEST_FAKE_LLM", "true")
+    err3 = _load_error()
+    assert "remediation_test_fake_llm" in str(err3)
+    _assert_no_leak(err3, secret_pw, "postgresql+psycopg://")
 
 
 @pytest.mark.parametrize(
@@ -420,10 +426,12 @@ def test_test_only_scan_override_and_hold_accepted_in_guarded_envs(
     monkeypatch.setenv("AISCP_DATABASE_URL", f"postgresql+psycopg://u:pw@127.0.0.1:5432/{db_name}")
     monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", str(fixtures))
     monkeypatch.setenv("AISCP_SCAN_TEST_HOLD_SECONDS", "5.0")
+    monkeypatch.setenv("AISCP_REMEDIATION_TEST_FAKE_LLM", "true")
 
     loaded = load_settings()
     assert loaded.scan_clone_source_override_dir == fixtures
     assert loaded.scan_test_hold_seconds == 5.0
+    assert loaded.remediation_test_fake_llm is True
 
     # Relative or missing override dir is still rejected
     monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", "relative")
