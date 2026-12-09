@@ -430,3 +430,68 @@ def test_test_only_scan_override_and_hold_accepted_in_guarded_envs(
     assert "AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR" in str(_load_error())
     monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", str(tmp_path / "nope"))
     assert "AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR" in str(_load_error())
+
+
+def test_remediation_settings_defaults_and_bounds(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Phase 4 (ADR 0008): AI remediation limits are config-driven and fail fast.
+    settings = load_settings()
+    assert settings.remediation_context_lines == 20
+    assert settings.remediation_max_finding_span_lines == 40
+    assert settings.remediation_max_attempts_per_finding == 5
+    assert settings.remediation_max_changed_lines == 60
+    assert settings.remediation_max_replacement_bytes == 8192
+    assert settings.remediation_max_file_bytes == 1000000
+    assert settings.remediation_max_diff_bytes == 65536
+    assert settings.remediation_timeout_seconds == 300
+    assert settings.remediation_ai_request_timeout_seconds == 120
+    assert settings.remediation_lease_seconds == 60
+    assert settings.remediation_max_job_attempts == 2
+    assert settings.remediation_rescan_near_lines == 3
+    assert settings.remediation_new_finding_fail_severity == "low"
+    assert ".github/workflows/**" in settings.remediation_denied_paths
+    assert "**/uv.lock" in settings.remediation_denied_paths
+
+    for var, bad_val in [
+        ("AISCP_REMEDIATION_CONTEXT_LINES", "4"),
+        ("AISCP_REMEDIATION_MAX_ATTEMPTS_PER_FINDING", "0"),
+        ("AISCP_REMEDIATION_MAX_ATTEMPTS_PER_FINDING", "21"),
+        ("AISCP_REMEDIATION_MAX_DIFF_BYTES", "262145"),
+        ("AISCP_REMEDIATION_MAX_JOB_ATTEMPTS", "6"),
+        ("AISCP_REMEDIATION_NEW_FINDING_FAIL_SEVERITY", "severe"),
+    ]:
+        monkeypatch.setenv(var, bad_val)
+        err = _load_error()
+        assert var in str(err)
+        monkeypatch.delenv(var)
+
+
+def test_remediation_denied_paths_parse_comma_separated_list(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AISCP_REMEDIATION_DENIED_PATHS", "a/**, b")
+    assert load_settings().remediation_denied_paths == ["a/**", "b"]
+
+
+def test_remediation_ai_request_timeout_must_leave_30s_reserve(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AISCP_REMEDIATION_TIMEOUT_SECONDS", "150")
+    monkeypatch.setenv("AISCP_REMEDIATION_AI_REQUEST_TIMEOUT_SECONDS", "120")
+    assert "remediation_ai_request_timeout_seconds" in str(_load_error())
+
+    monkeypatch.setenv("AISCP_REMEDIATION_TIMEOUT_SECONDS", "151")
+    assert load_settings().remediation_ai_request_timeout_seconds == 120
+
+
+def test_remediation_lease_must_be_shorter_than_timeout(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AISCP_REMEDIATION_TIMEOUT_SECONDS", "60")
+    monkeypatch.setenv("AISCP_REMEDIATION_AI_REQUEST_TIMEOUT_SECONDS", "10")
+    monkeypatch.setenv("AISCP_REMEDIATION_LEASE_SECONDS", "60")
+    assert "remediation_lease_seconds" in str(_load_error())
+
+    monkeypatch.setenv("AISCP_REMEDIATION_LEASE_SECONDS", "59")
+    assert load_settings().remediation_lease_seconds == 59
