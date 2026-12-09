@@ -88,7 +88,8 @@ Plans:
 **Goal**: The operator can get an AI-proposed fix for a finding, see it pass deterministic patch guards and a static re-scan, and accept, reject or regenerate it
 **Mode:** mvp
 **Depends on**: Phase 3
-**Requirements**: AI-01, AI-02, AI-03, AI-04, VAL-03 (VAL-01/VAL-02 Docker sandbox deferred to v2 as V2-08 — operator decision 2026-12-09)
+**Requirements**: AI-01, AI-02, AI-03, AI-04, VAL-03
+**Scope note**: VAL-01/VAL-02 Docker sandbox deferred to v2 as V2-08 (operator decision 2026-12-09)
 **Success Criteria** (what must be TRUE):
   1. The operator can request an AI fix for a finding and receive a diff with an explanation. Only minimal, redacted repository content is sent to the model, and the resulting patch artifact records its source SHA, model, prompt version and digest.
   2. Malformed model output, and any patch that escapes the repository, touches denied paths, exceeds size limits or fails to apply cleanly, is rejected with a visible reason rather than shown as a usable fix.
@@ -113,7 +114,8 @@ Plans:
 ### Phase 6: CI Scan Automation
 **Goal**: After a repository's initial full scan, the operator can turn on automation that scans every push and pull-request diff in GitHub Actions, and see those results in the dashboard
 **Mode:** mvp
-**Depends on**: Phase 3 (built after Phase 5 by operator choice)
+**Depends on**: Phase 3
+**Scope note**: Built after Phase 5 by operator choice (2026-12-09)
 **Requirements**: CI-01, CI-02, CI-03, CI-04
 **Success Criteria** (what must be TRUE):
   1. An "Automate" action appears only after a completed full scan. It opens a PR, never a direct push, that adds the workflow and a vendored deterministic diff scanner. The workflow uses `pull_request` (never `pull_request_target`), least-privilege permissions, SHA-pinned actions and no secrets.
