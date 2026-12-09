@@ -132,6 +132,9 @@ class Settings(BaseSettings):
     remediation_max_attempts_per_finding: Annotated[int, Field(ge=1, le=20)] = 5
     # Auto-queue ceiling per completed scan (quick 261209-aut); highest severities first.
     remediation_auto_max_per_scan: Annotated[int, Field(ge=1, le=500)] = 25
+    # Quick 261209-u41: auto-accept a proposal whose static checks ALL passed (no FAILED and no
+    # NOT_APPLICABLE) and open its pull request. Merging still needs an operator click.
+    remediation_auto_publish: bool = True
     remediation_max_changed_lines: Annotated[int, Field(ge=1, le=400)] = 60
     remediation_max_replacement_bytes: Annotated[int, Field(ge=64, le=65536)] = 8192
     remediation_max_file_bytes: Annotated[int, Field(ge=1024, le=2000000)] = 1000000

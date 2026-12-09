@@ -76,6 +76,18 @@ def checks_allow_accept(raw: Mapping[str, Any] | None) -> bool:
     return all(check.result != CheckResult.FAILED.value for check in parsed.checks)
 
 
+def checks_all_passed(raw: Mapping[str, Any] | None) -> bool:
+    """True only when every stored check PASSED: deterministic proof, eligible for auto-accept.
+
+    NOT_APPLICABLE (e.g. the originating rule could not be re-run for an LLM finding) is not
+    proof, so such proposals stay for a human to accept.
+    """
+    parsed = parse_checks(raw)
+    if parsed is None or not parsed.checks:
+        return False
+    return all(check.result == CheckResult.PASSED.value for check in parsed.checks)
+
+
 class RemediationOut(BaseModel):
     id: uuid.UUID
     finding_id: uuid.UUID

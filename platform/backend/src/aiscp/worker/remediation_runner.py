@@ -51,6 +51,7 @@ from aiscp.findings.models import Finding
 from aiscp.gitsource.runner import GitRunner
 from aiscp.gitsource.source import CloneSource, InvalidTokenError
 from aiscp.providers.base import InvalidCloneUrlError
+from aiscp.providers.github.pulls import GitHubPullClient
 from aiscp.remediation.codes import RemediationReasonCode
 from aiscp.remediation.diff import DiffEmpty, DiffTooLarge, build_unified_diff, diff_sha256
 from aiscp.remediation.guards import (
@@ -73,6 +74,7 @@ from aiscp.scanner.types import Deadline
 from aiscp.settings.models import CredentialKind
 from aiscp.settings.service import CredentialService
 from aiscp.worker.ai_stage import ClientFactory
+from aiscp.worker.auto_publish import auto_accept_and_publish
 from aiscp.worker.remediation_queue import ClaimedRemediation, RemediationQueue
 from aiscp.worker.sources import PipelineFailure, RepositoryRef, clone_source_for
 
@@ -185,8 +187,10 @@ class RemediationWorker:
         runner_factory: Callable[..., GitRunner] = GitRunner,
         clock: Callable[[], datetime] = _utcnow,
         monotonic_clock: Callable[[], float] = time.monotonic,
+        pull_client_factory: Callable[[], GitHubPullClient] = GitHubPullClient,
     ) -> None:
         self._settings = settings
+        self._pull_client_factory = pull_client_factory
         self._session_factory = session_factory
         self._worker_id = worker_id
         self._stop_event = stop_event
@@ -257,7 +261,27 @@ class RemediationWorker:
             self._queue.release(claimed)
             return True
         self._finalize(claimed, outcome, provenance)
+        if isinstance(outcome, _Proposed):
+            self._auto_publish(claimed)
         return True
+
+    def _auto_publish(self, claimed: ClaimedRemediation) -> None:
+        """Auto-accept a fully passing proposal and open its PR; never fails the attempt."""
+        try:
+            auto_accept_and_publish(
+                settings=self._settings,
+                session_factory=self._session_factory,
+                scope=self._scope(claimed),
+                remediation_id=claimed.remediation_id,
+                client_factory=self._pull_client_factory,
+            )
+        except Exception as exc:
+            # The proposal is already stored; the operator can still accept and publish it.
+            _log.warning(
+                "remediation.auto_publish.unexpected_error",
+                remediation_id=str(claimed.remediation_id),
+                error_class=type(exc).__name__,
+            )
 
     def run_forever(self) -> None:
         """Continuously recover and run queued attempts until ``stop_event`` is set."""

@@ -125,6 +125,17 @@ class RemediationLifecycle:
         """proposed -> dismissed by an authenticated operator."""
         self._decide(remediation, RemediationState.DISMISSED, actor_id)
 
+    def auto_accept(self, remediation: Remediation) -> None:
+        """proposed -> accepted by the platform's deterministic policy (no human actor).
+
+        Only for proposals whose static checks all PASSED; the caller enforces that. The human
+        approval gate moves to the pull-request merge, which always needs an operator.
+        """
+        self._check(remediation, RemediationState.ACCEPTED)
+        remediation.status = RemediationState.ACCEPTED.value
+        remediation.decided_by = None
+        remediation.decided_at = self._clock()
+
     def supersede(self, remediation: Remediation) -> None:
         """proposed -> superseded when the operator regenerates the proposal."""
         self._check(remediation, RemediationState.SUPERSEDED)

@@ -48,3 +48,20 @@ Table `remediation_pull_requests` (migration 0008).
 - Merging still respects GitHub branch protection: required reviews and checks surface as a
   409 with GitHub's message.
 - Unverified: behaviour against a real GitHub repository. Tests use a stateful fake GitHub.
+
+## Addendum: auto-accept and auto-publish (2026-12-09)
+
+At the operator's request, the worker now auto-accepts a proposal and opens its PR
+(`worker/auto_publish.py`, `AISCP_REMEDIATION_AUTO_PUBLISH`, default `true`), so the only
+human step is reviewing and merging the PR.
+
+- The decision is deterministic platform policy, never the model's. **Every** static check
+  must be PASSED. A FAILED or NOT_APPLICABLE check (for example, an LLM-originated finding
+  whose rule cannot be re-run) leaves the proposal `proposed` for manual accept.
+- The accept and the PR are recorded with no human actor (`decided_by`/`created_by` NULL;
+  audit `remediation.accepted` with `auto: true`).
+- The human approval gate is the merge. A publish failure such as a patch conflict or a token
+  without write access is logged; the fix stays accepted, and the operator can press
+  "Create pull request".
+- Trade-off: each scan can open up to `remediation_auto_max_per_scan` (25) PRs on GitHub
+  without a prior human look. Disable the flag to restore the review-before-publish flow.

@@ -125,6 +125,7 @@ class PullRequestService:
         self._sleep = sleep
         self._repos = RepositoryRepository(session)
         self._audit = AuditService(session)
+        self._system_actor = False
 
     # -- loading ------------------------------------------------------------------------------
 
@@ -184,8 +185,15 @@ class PullRequestService:
     # -- publish --------------------------------------------------------------------------------
 
     def publish(
-        self, scope: Scope, remediation_id: uuid.UUID, *, request_id: str | None
+        self,
+        scope: Scope,
+        remediation_id: uuid.UUID,
+        *,
+        request_id: str | None,
+        system_actor: bool = False,
     ) -> PublishResult:
+        """``system_actor``: the worker's auto-publish; recorded with no human actor."""
+        self._system_actor = system_actor
         remediation = self._remediation(scope, remediation_id)
         existing = self._row(scope, remediation_id)
         if existing is not None and existing.status != PullRequestState.CLOSED.value:
@@ -210,7 +218,7 @@ class PullRequestService:
             organization_id=scope.organization_id,
             repository_id=repo.id,
             remediation_id=remediation.id,
-            created_by=scope.user_id,
+            created_by=None if system_actor else scope.user_id,
         )
         self._apply_pull(row, pull, branch=branch, base_branch=repo.default_branch)
         row.revision = revision
@@ -527,9 +535,10 @@ class PullRequestService:
         extra: dict[str, object] | None = None,
     ) -> None:
         self._audit.record(
-            organization_id=scope,
+            # A Scope would default the actor to its user; system actions record none.
+            organization_id=scope.organization_id if self._system_actor else scope,
             action=action,
-            actor_user_id=scope.user_id,
+            actor_user_id=None if self._system_actor else scope.user_id,
             target_type="remediation",
             target_id=str(row.remediation_id),
             metadata={

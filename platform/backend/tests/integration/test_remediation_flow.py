@@ -96,6 +96,7 @@ def flow_settings(test_database_url: str, migrated_database: str, tmp_path: Path
         scan_clone_source_override_dir=tmp_path / "fixtures",
         remediation_context_lines=CONTEXT_LINES,
         remediation_lease_seconds=120,
+        remediation_auto_publish=False,
     )
 
 

@@ -52,6 +52,8 @@ def valid_env(clean_env: pytest.MonkeyPatch) -> dict[str, str]:
         "AISCP_SESSION_SECRET": generate_key_b64(),
         "AISCP_ALLOWED_ORIGINS": "http://localhost:3000",
         "AISCP_COOKIE_SECURE": "false",
+        # Auto-publish talks to GitHub; tests opt in explicitly (quick 261209-u41).
+        "AISCP_REMEDIATION_AUTO_PUBLISH": "false",
     }
     for name, value in values.items():
         clean_env.setenv(name, value)

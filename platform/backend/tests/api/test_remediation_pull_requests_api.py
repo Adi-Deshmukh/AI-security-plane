@@ -11,9 +11,10 @@ import base64
 import hashlib
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from urllib.parse import unquote
 
 import httpx
@@ -37,6 +38,7 @@ from aiscp.remediation.pr_models import RemediationPullRequest
 from aiscp.remediation.router import get_github_pull_client
 from aiscp.repositories.models import Repository
 from aiscp.settings.service import CredentialService
+from aiscp.worker.auto_publish import auto_accept_and_publish
 
 OWNER, NAME, PATH = "acme", "svc", "app/main.py"
 TOKEN = "ghp_pullrequesttesttoken0123456789abcd"
@@ -597,3 +599,91 @@ def test_refresh_records_close_on_github(
     again = pr_client.post(_url(rem))
     assert again.status_code == 201, again.text
     assert again.json()["revision"] == 2
+
+
+# -- auto-accept + auto-publish (worker policy) -----------------------------------------------
+
+
+class _BorrowedSession:
+    """Context manager handing the savepoint-bound test session to code that opens its own."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def __enter__(self) -> Session:
+        return self._session
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def _auto(
+    db: Session, settings: Settings, github: FakeGitHub, rem: Remediation, *, enabled: bool = True
+) -> bool:
+    return auto_accept_and_publish(
+        settings=settings.model_copy(update={"remediation_auto_publish": enabled}),
+        session_factory=cast("Callable[[], Session]", lambda: _BorrowedSession(db)),
+        scope=Scope(organization_id=rem.organization_id, user_id=uuid.uuid7()),
+        remediation_id=rem.id,
+        client_factory=lambda: GitHubPullClient(transport=httpx.MockTransport(github.handler)),
+    )
+
+
+def test_auto_publish_accepts_fully_passing_proposal_and_opens_pr(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
+    assert _auto(db_session, api_settings, github, rem) is True
+    db_session.refresh(rem)
+    assert rem.status == "accepted"
+    assert rem.decided_by is None
+    assert rem.decided_at is not None
+    row = db_session.scalar(
+        select(RemediationPullRequest).where(RemediationPullRequest.remediation_id == rem.id)
+    )
+    assert row is not None
+    assert row.created_by is None
+    assert github.tree(row.branch_name)[PATH] == PATCHED
+    assert github.tree("main")[PATH] == ORIGINAL  # nothing merged without the operator
+    accepted = _audit(db_session, AuditAction.REMEDIATION_ACCEPTED)
+    assert accepted[-1].metadata_["auto"] is True
+    assert accepted[-1].actor_user_id is None
+    # The operator still merges explicitly.
+    assert pr_client.post(_url(rem, "/merge")).json()["status"] == "merged"
+
+
+def test_auto_publish_skips_not_applicable_checks(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
+    checks = _checks()
+    checks["checks"][1]["result"] = "not_applicable"
+    rem.checks = checks
+    db_session.commit()
+    assert _auto(db_session, api_settings, github, rem) is False
+    db_session.refresh(rem)
+    assert rem.status == "proposed"
+    assert github.pulls == {}
+
+
+def test_auto_publish_respects_disabled_flag_and_failed_checks(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
+    assert _auto(db_session, api_settings, github, rem, enabled=False) is False
+    failed = _seed(
+        db_session, DEFAULT_ORGANIZATION_ID, status="proposed", failed_check=True, repo_num=9103
+    )
+    assert _auto(db_session, api_settings, github, failed) is False
+    assert github.pulls == {}
+
+
+def test_auto_publish_failure_keeps_fix_accepted_for_manual_retry(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
+    github.commit({PATH: ORIGINAL.replace(b"eval(x)", b"exec(x)")}, "main")  # lines moved on
+    assert _auto(db_session, api_settings, github, rem) is False
+    db_session.refresh(rem)
+    assert rem.status == "accepted"
+    assert github.pulls == {}

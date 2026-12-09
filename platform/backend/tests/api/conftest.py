@@ -67,6 +67,7 @@ def make_settings(test_database_url: str) -> SettingsFactory:
             "lockout_duration_minutes": 15,
             "session_idle_minutes": 720,
             "session_absolute_days": 7,
+            "remediation_auto_publish": False,
         }
         values.update(overrides)
         return Settings(_env_file=None, **values)
