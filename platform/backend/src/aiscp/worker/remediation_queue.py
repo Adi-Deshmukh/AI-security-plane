@@ -17,17 +17,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-import structlog
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from aiscp.core.config import Settings
+from aiscp.core.logging import get_logger
 from aiscp.findings.models import Finding
 from aiscp.remediation.codes import RemediationReasonCode, RemediationState
 from aiscp.remediation.lifecycle import RemediationLifecycle
 from aiscp.remediation.models import Remediation
 
-_log = structlog.get_logger(__name__)
+_log = get_logger(__name__)
 
 # Slack between the job timeout and the hard deadline after which heartbeats stop extending.
 _HARD_DEADLINE_SLACK_SECONDS = 30
