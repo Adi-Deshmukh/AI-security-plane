@@ -29,7 +29,22 @@ FRONTEND_PORT=3000
 READY_TIMEOUT_SECONDS=90
 
 log_dir="$(mktemp -d)"
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+fixtures_dir="$log_dir/fixtures"
+work_dir="$log_dir/work"
+scan_workdir="$log_dir/scan-work"
+mkdir -p "$fixtures_dir" "$work_dir" "$scan_workdir"
+fixtures_dir_native="$(native_path "$fixtures_dir")"
+work_dir_native="$(native_path "$work_dir")"
+scan_workdir_native="$(native_path "$scan_workdir")"
 backend_pid=""
+worker_pid=""
 frontend_pid=""
 
 say() { printf '[e2e] %s\n' "$*"; }
@@ -79,10 +94,15 @@ stop_tree() {
 }
 
 dump_logs() {
-  for name in backend frontend; do
+  for name in backend worker frontend; do
     if [ -s "$log_dir/$name.log" ]; then
       say "last lines of the $name log:"
-      tail -n 40 "$log_dir/$name.log"
+      tail -n 50 "$log_dir/$name.log" | sed -E \
+        -e 's/gh[pousr]_[A-Za-z0-9_]{10,}/[REDACTED]/g' \
+        -e 's/github_pat_[A-Za-z0-9_]{10,}/[REDACTED]/g' \
+        -e 's/sk-[A-Za-z0-9_-]{12,}/[REDACTED]/g' \
+        -e 's/(AKIA|ASIA)[A-Z0-9]{16}/[REDACTED]/g' \
+        -e 's/(Bearer|token) [A-Za-z0-9._-]+/\1 [REDACTED]/gi'
     fi
   done
 }
@@ -91,6 +111,7 @@ cleanup() {
   local status=$?
   set +e
   stop_tree "$frontend_pid" "next start"
+  stop_tree "$worker_pid" "worker"
   stop_tree "$backend_pid" "uvicorn"
   for port in "$BACKEND_PORT" "$FRONTEND_PORT"; do
     if port_open "$port"; then
@@ -124,6 +145,7 @@ cd "$backend_dir"
 with_e2e_db=(uv run python -m aiscp.devtools.with_e2e_db --)
 
 say "resetting the aiscp_e2e database (downgrade base, upgrade head)"
+"${with_e2e_db[@]}" python -m aiscp.devtools.e2e_scan_fixture reset-audit
 "${with_e2e_db[@]}" python -m alembic downgrade base
 "${with_e2e_db[@]}" python -m alembic upgrade head
 
@@ -136,10 +158,39 @@ fi
 printf '%s\n' "$admin_password" |
   "${with_e2e_db[@]}" python -m aiscp.cli create-admin --email "$E2E_EMAIL" --password-stdin
 
+say "seeding e2e scan fixture repository"
+fixture_json="$("${with_e2e_db[@]}" python -m aiscp.devtools.e2e_scan_fixture init \
+  --fixtures-dir "$fixtures_dir_native" --work-dir "$work_dir_native")"
+e2e_repository_id="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).repository_id)' "$fixture_json")"
+py_exe="$(uv run python -c 'import sys; print(sys.executable)')"
+fixture_cmd_json="$(node -e 'process.stdout.write(JSON.stringify(process.argv.slice(1)))' \
+  "$py_exe" -m aiscp.devtools.e2e_scan_fixture advance --work-dir "$work_dir_native")"
+
 say "starting uvicorn on 127.0.0.1:$BACKEND_PORT (log: backend.log)"
 "${with_e2e_db[@]}" python -m uvicorn aiscp.main:create_app --factory \
   --host 127.0.0.1 --port "$BACKEND_PORT" --no-access-log >"$log_dir/backend.log" 2>&1 &
 backend_pid=$!
+
+say "starting scan worker (log: worker.log)"
+AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR="$fixtures_dir_native" \
+  AISCP_SCAN_WORKDIR_ROOT="$scan_workdir_native" \
+  AISCP_SCAN_TEST_HOLD_SECONDS=8 \
+  "${with_e2e_db[@]}" python -m aiscp.cli worker >"$log_dir/worker.log" 2>&1 &
+worker_pid=$!
+
+worker_deadline=$((SECONDS + READY_TIMEOUT_SECONDS))
+until [ -f "$log_dir/worker.log" ] && grep -q "worker.started" "$log_dir/worker.log"; do
+  if ! kill -0 "$worker_pid" 2>/dev/null; then
+    say "error: worker exited during startup"
+    exit 1
+  fi
+  if [ "$SECONDS" -ge "$worker_deadline" ]; then
+    say "error: worker did not log worker.started within ${READY_TIMEOUT_SECONDS}s"
+    exit 1
+  fi
+  sleep 0.5
+done
+say "worker is ready"
 
 cd "$frontend_dir"
 say "building the frontend (next build)"
@@ -176,5 +227,14 @@ say "running the same-origin proxy smoke check"
 AISCP_SMOKE_PASSWORD="$admin_password" node "$script_dir/smoke-proxy.mjs" "$BASE_URL" "$E2E_EMAIL"
 
 say "running Playwright"
-AISCP_E2E_BASE_URL="$BASE_URL" AISCP_E2E_EMAIL="$E2E_EMAIL" AISCP_E2E_PASSWORD="$admin_password" \
-  npx playwright test
+AISCP_E2E_BASE_URL="$BASE_URL" \
+  AISCP_E2E_EMAIL="$E2E_EMAIL" \
+  AISCP_E2E_PASSWORD="$admin_password" \
+  AISCP_E2E_FIXTURE_CMD="$fixture_cmd_json" \
+  AISCP_E2E_FIXTURE_WORK_DIR="$work_dir_native" \
+  AISCP_E2E_REPOSITORY_ID="$e2e_repository_id" \
+  npx playwright test e2e/scans-findings.spec.ts
+AISCP_E2E_BASE_URL="$BASE_URL" \
+  AISCP_E2E_EMAIL="$E2E_EMAIL" \
+  AISCP_E2E_PASSWORD="$admin_password" \
+  npx playwright test e2e/auth-settings.spec.ts

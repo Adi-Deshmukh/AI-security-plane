@@ -14,6 +14,9 @@
 $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot 'dev-env.ps1')
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $platformDir = Split-Path -Parent $PSScriptRoot
 $backendDir = Join-Path $platformDir 'backend'
 $frontendDir = Join-Path $platformDir 'frontend'
@@ -55,8 +58,12 @@ function Invoke-Checked([string]$Description, [scriptblock]$Block) {
 }
 
 $logDir = Join-Path ([System.IO.Path]::GetTempPath()) ("aiscp-e2e-" + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $logDir | Out-Null
+$fixturesDir = Join-Path $logDir 'fixtures'
+$workDir = Join-Path $logDir 'work'
+$scanWorkdir = Join-Path $logDir 'scan-work'
+New-Item -ItemType Directory -Path $logDir, $fixturesDir, $workDir, $scanWorkdir | Out-Null
 $backend = $null
+$worker = $null
 $frontend = $null
 $failed = $true
 $withE2eDb = @('run', 'python', '-m', 'aiscp.devtools.with_e2e_db', '--')
@@ -72,6 +79,7 @@ try {
     Push-Location $backendDir
     try {
         Say 'resetting the aiscp_e2e database (downgrade base, upgrade head)'
+        Invoke-Checked 'e2e_scan_fixture reset-audit' { uv @withE2eDb python -m aiscp.devtools.e2e_scan_fixture reset-audit }
         Invoke-Checked 'alembic downgrade base' { uv @withE2eDb python -m alembic downgrade base }
         Invoke-Checked 'alembic upgrade head' { uv @withE2eDb python -m alembic upgrade head }
 
@@ -83,12 +91,53 @@ try {
             $adminPassword | uv @withE2eDb python -m aiscp.cli create-admin --email $E2EEmail --password-stdin
         }
 
+        Say 'seeding e2e scan fixture repository'
+        $fixtureRaw = (uv @withE2eDb python -m aiscp.devtools.e2e_scan_fixture init --fixtures-dir $fixturesDir --work-dir $workDir)
+        if ($LASTEXITCODE -ne 0) { throw "e2e_scan_fixture init failed (exit $LASTEXITCODE)" }
+        $fixtureJson = $fixtureRaw | ConvertFrom-Json
+        $e2eRepositoryId = [string]$fixtureJson.repository_id
+        $pyExe = (uv run python -c 'import sys; print(sys.executable)').Trim()
+        $fixtureCmdJson = (@($pyExe, '-m', 'aiscp.devtools.e2e_scan_fixture', 'advance', '--work-dir', $workDir) | ConvertTo-Json -Compress)
+
         Say "starting uvicorn on 127.0.0.1:$BackendPort"
         $backendArgs = $withE2eDb + @('python', '-m', 'uvicorn', 'aiscp.main:create_app', '--factory',
             '--host', '127.0.0.1', '--port', "$BackendPort", '--no-access-log')
         $backend = Start-Process -FilePath 'uv' -ArgumentList $backendArgs -NoNewWindow -PassThru `
             -RedirectStandardOutput (Join-Path $logDir 'backend.out.log') `
             -RedirectStandardError (Join-Path $logDir 'backend.err.log')
+
+        Say 'starting scan worker'
+        $workerOutLog = Join-Path $logDir 'worker.out.log'
+        $workerErrLog = Join-Path $logDir 'worker.err.log'
+        $workerArgs = $withE2eDb + @('python', '-m', 'aiscp.cli', 'worker')
+        try {
+            $env:AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR = $fixturesDir
+            $env:AISCP_SCAN_WORKDIR_ROOT = $scanWorkdir
+            $env:AISCP_SCAN_TEST_HOLD_SECONDS = '8'
+            $worker = Start-Process -FilePath 'uv' -ArgumentList $workerArgs -NoNewWindow -PassThru `
+                -RedirectStandardOutput $workerOutLog `
+                -RedirectStandardError $workerErrLog
+        } finally {
+            Remove-Item Env:AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR -ErrorAction SilentlyContinue
+            Remove-Item Env:AISCP_SCAN_WORKDIR_ROOT -ErrorAction SilentlyContinue
+            Remove-Item Env:AISCP_SCAN_TEST_HOLD_SECONDS -ErrorAction SilentlyContinue
+        }
+
+        $workerDeadline = (Get-Date).AddSeconds($ReadyTimeoutSeconds)
+        while ($true) {
+            $started = $false
+            foreach ($wf in @($workerOutLog, $workerErrLog)) {
+                if ((Test-Path $wf) -and (Select-String -Path $wf -Pattern 'worker\.started' -Quiet)) {
+                    $started = $true
+                    break
+                }
+            }
+            if ($started) { break }
+            if ($worker.HasExited) { throw 'worker exited during startup' }
+            if ((Get-Date) -ge $workerDeadline) { throw "worker did not log worker.started within ${ReadyTimeoutSeconds}s" }
+            Start-Sleep -Milliseconds 500
+        }
+        Say 'worker is ready'
     } finally {
         Pop-Location
     }
@@ -125,21 +174,27 @@ try {
         $env:AISCP_E2E_PASSWORD = $adminPassword
         $env:AISCP_E2E_EMAIL = $E2EEmail
         $env:AISCP_E2E_BASE_URL = $BaseUrl
+        $env:AISCP_E2E_FIXTURE_CMD = $fixtureCmdJson
+        $env:AISCP_E2E_FIXTURE_WORK_DIR = $workDir
+        $env:AISCP_E2E_REPOSITORY_ID = $e2eRepositoryId
 
         Say 'running the same-origin proxy smoke check'
         Invoke-Checked 'smoke-proxy' { node (Join-Path $PSScriptRoot 'smoke-proxy.mjs') $BaseUrl $E2EEmail }
 
-        Say 'running Playwright'
-        Invoke-Checked 'playwright' { npx playwright test }
+        Say 'running Playwright (scans & findings)'
+        Invoke-Checked 'playwright scans-findings' { npx playwright test e2e/scans-findings.spec.ts }
+        Say 'running Playwright (auth & settings)'
+        Invoke-Checked 'playwright auth-settings' { npx playwright test e2e/auth-settings.spec.ts }
     } finally {
         Pop-Location
     }
     $failed = $false
 } finally {
-    foreach ($name in 'AISCP_SMOKE_PASSWORD', 'AISCP_E2E_PASSWORD', 'AISCP_E2E_EMAIL', 'AISCP_E2E_BASE_URL') {
+    foreach ($name in 'AISCP_SMOKE_PASSWORD', 'AISCP_E2E_PASSWORD', 'AISCP_E2E_EMAIL', 'AISCP_E2E_BASE_URL', 'AISCP_E2E_FIXTURE_CMD', 'AISCP_E2E_FIXTURE_WORK_DIR', 'AISCP_E2E_REPOSITORY_ID') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     Stop-Tree $frontend 'next start'
+    Stop-Tree $worker 'worker'
     Stop-Tree $backend 'uvicorn'
     foreach ($port in @($BackendPort, $FrontendPort)) {
         if (Test-PortOpen $port) {
@@ -151,7 +206,7 @@ try {
         foreach ($log in Get-ChildItem -Path $logDir -Filter '*.log' -ErrorAction SilentlyContinue) {
             if ($log.Length -gt 0) {
                 Say "last lines of $($log.Name):"
-                Get-Content -Path $log.FullName -Tail 40
+                (Get-Content -Path $log.FullName -Tail 50) -replace 'gh[pousr]_[A-Za-z0-9_]{10,}', '[REDACTED]' -replace 'github_pat_[A-Za-z0-9_]{10,}', '[REDACTED]' -replace 'sk-[A-Za-z0-9_-]{12,}', '[REDACTED]' -replace '(AKIA|ASIA)[A-Z0-9]{16}', '[REDACTED]' -replace '(?i)(Bearer|token) [A-Za-z0-9._-]+', '$1 [REDACTED]'
             }
         }
         Say 'FAILED'
