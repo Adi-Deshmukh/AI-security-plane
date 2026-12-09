@@ -45,7 +45,7 @@ from aiscp.core.errors import (
     TooManyRequestsError,
 )
 from aiscp.core.scope import Scope
-from aiscp.findings.models import Finding
+from aiscp.findings.models import Finding, FindingHistory, FindingStatus
 from aiscp.providers.base import (
     ProviderAuthError,
     ProviderError,
@@ -528,6 +528,34 @@ class PullRequestService:
         row.merge_commit_sha = merge_sha
         row.merged_at = self._clock()
         row.merged_by = merged_by
+        self._resolve_finding(row, merged_by)
+
+    def _resolve_finding(self, row: RemediationPullRequest, actor: uuid.UUID | None) -> None:
+        """The merged fix closes its finding now; a later scan reopens it if still detected."""
+        remediation = self._session.get(Remediation, row.remediation_id)
+        finding = (
+            self._session.get(Finding, remediation.finding_id) if remediation is not None else None
+        )
+        if finding is None or finding.status not in (
+            FindingStatus.OPEN.value,
+            FindingStatus.REOPENED.value,
+        ):
+            return
+        old_status, now = finding.status, self._clock()
+        finding.status = FindingStatus.FIXED.value
+        finding.status_changed_at = now
+        self._session.add(
+            FindingHistory(
+                id=uuid.uuid7(),
+                organization_id=finding.organization_id,
+                finding_id=finding.id,
+                scan_id=None,
+                from_status=old_status,
+                to_status=FindingStatus.FIXED.value,
+                actor_user_id=actor,
+                reason=f"Fixed by merged pull request #{row.pr_number}",
+            )
+        )
 
     def _delete_branch(
         self, token: SecretStr, repo: Repository, row: RemediationPullRequest

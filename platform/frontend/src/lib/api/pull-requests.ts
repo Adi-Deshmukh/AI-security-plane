@@ -46,6 +46,11 @@ function usePullRequestMutation(
       unwrap(api.POST(path, { params: { path: { remediation_id: remediationId } } })),
     onSuccess: (data) => {
       queryClient.setQueryData(pullRequestKey(remediationId), data);
+      if (data.status === "merged") {
+        // A merge marks the finding fixed server-side: refresh finding lists, detail and counts.
+        void queryClient.invalidateQueries({ queryKey: ["findings"] });
+        void queryClient.invalidateQueries({ queryKey: ["repositories"] });
+      }
     },
   });
 }

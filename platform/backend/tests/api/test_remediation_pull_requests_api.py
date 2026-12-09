@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from aiscp.audit.models import AuditAction, AuditEvent
 from aiscp.core.config import Settings
 from aiscp.core.scope import DEFAULT_ORGANIZATION_ID, Scope
-from aiscp.findings.models import Finding
+from aiscp.findings.models import Finding, FindingHistory
 from aiscp.identity.models import Organization, User
 from aiscp.providers.github.pulls import GitHubPullClient
 from aiscp.remediation.codes import CHECKS_SCHEMA_VERSION, VALIDATION_NOTICE
@@ -479,6 +479,14 @@ def test_merge_squashes_into_main_and_deletes_branch(
     assert body["status"] == "merged"
     assert body["branch_deleted"] is True
     assert body["merge_commit_sha"] == github.branches["main"]
+    finding = db_session.get(Finding, rem.finding_id)
+    assert finding is not None
+    db_session.refresh(finding)
+    assert finding.status == "fixed"
+    history = db_session.scalars(
+        select(FindingHistory).where(FindingHistory.finding_id == finding.id)
+    ).all()
+    assert any(h.reason == "Fixed by merged pull request #1" for h in history)
     assert github.tree("main")[PATH] == PATCHED
     assert branch not in github.branches
     assert not any(m == "PUT" and "force" in p for m, p in github.calls)
@@ -585,6 +593,10 @@ def test_refresh_after_merge_on_github_deletes_branch(
     assert resp.json()["status"] == "merged"
     assert resp.json()["branch_deleted"] is True
     assert branch not in github.branches
+    finding = db_session.get(Finding, rem.finding_id)
+    assert finding is not None
+    db_session.refresh(finding)
+    assert finding.status == "fixed"
 
 
 def test_refresh_records_close_on_github(
