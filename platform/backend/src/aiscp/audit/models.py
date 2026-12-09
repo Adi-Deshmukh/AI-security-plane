@@ -36,6 +36,12 @@ class AuditAction(StrEnum):
     SCAN_CANCELLED = "scan.cancelled"
     FINDING_IGNORED = "finding.ignored"
     FINDING_UNIGNORED = "finding.unignored"
+    REMEDIATION_REQUESTED = "remediation.requested"
+    REMEDIATION_PROPOSED = "remediation.proposed"
+    REMEDIATION_REJECTED = "remediation.rejected"
+    REMEDIATION_FAILED = "remediation.failed"
+    REMEDIATION_ACCEPTED = "remediation.accepted"
+    REMEDIATION_DISMISSED = "remediation.dismissed"
 
 
 class AuditEvent(CreatedAtMixin, Base):

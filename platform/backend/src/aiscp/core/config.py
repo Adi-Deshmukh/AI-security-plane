@@ -124,6 +124,40 @@ class Settings(BaseSettings):
     scan_workdir_root: Path | None = None
     scan_clone_source_override_dir: Path | None = None
     scan_test_hold_seconds: Annotated[float, Field(ge=0.0, le=30.0)] = 0.0
+    # AI remediation (Phase 4, ADR 0008)
+    remediation_context_lines: Annotated[int, Field(ge=5, le=50)] = 20
+    remediation_max_finding_span_lines: Annotated[int, Field(ge=1, le=200)] = 40
+    remediation_max_attempts_per_finding: Annotated[int, Field(ge=1, le=20)] = 5
+    remediation_max_changed_lines: Annotated[int, Field(ge=1, le=400)] = 60
+    remediation_max_replacement_bytes: Annotated[int, Field(ge=64, le=65536)] = 8192
+    remediation_max_file_bytes: Annotated[int, Field(ge=1024, le=2000000)] = 1000000
+    remediation_max_diff_bytes: Annotated[int, Field(ge=1024, le=262144)] = 65536
+    remediation_timeout_seconds: Annotated[int, Field(ge=60, le=1800)] = 300
+    remediation_ai_request_timeout_seconds: Annotated[int, Field(ge=5, le=600)] = 120
+    remediation_lease_seconds: Annotated[int, Field(ge=10, le=600)] = 60
+    remediation_max_job_attempts: Annotated[int, Field(ge=1, le=5)] = 2
+    remediation_rescan_near_lines: Annotated[int, Field(ge=0, le=20)] = 3
+    remediation_new_finding_fail_severity: Literal["info", "low", "medium", "high", "critical"] = (
+        "low"
+    )
+    remediation_denied_paths: Annotated[list[str], NoDecode] = [
+        ".git/**",
+        ".github/workflows/**",
+        ".gitlab-ci.yml",
+        ".circleci/**",
+        "Jenkinsfile",
+        "azure-pipelines.yml",
+        "**/package-lock.json",
+        "**/yarn.lock",
+        "**/pnpm-lock.yaml",
+        "**/poetry.lock",
+        "**/uv.lock",
+        "**/Pipfile.lock",
+        "**/Cargo.lock",
+        "**/go.sum",
+        "**/composer.lock",
+        "**/Gemfile.lock",
+    ]
 
     _key_ring: KeyRing | None = PrivateAttr(default=None)
 
@@ -226,6 +260,18 @@ class Settings(BaseSettings):
             raise ValueError("must be a comma-separated list of non-empty host names")
         return value
 
+    @field_validator("remediation_denied_paths", mode="before")
+    @classmethod
+    def _split_denied_paths(cls, value: Any) -> Any:
+        return _split_csv(value)
+
+    @field_validator("remediation_denied_paths")
+    @classmethod
+    def _check_denied_paths(cls, value: list[str]) -> list[str]:
+        if any(not pattern for pattern in value):
+            raise ValueError("must be a comma-separated list of non-empty path patterns")
+        return value
+
     @field_validator("scan_workdir_root")
     @classmethod
     def _check_scan_workdir_root(cls, value: Path | None) -> Path | None:
@@ -257,6 +303,21 @@ class Settings(BaseSettings):
         if self.scan_ai_request_timeout_seconds * 2 >= self.scan_timeout_seconds:
             raise ValueError(
                 "scan_ai_request_timeout_seconds must be less than half of scan_timeout_seconds"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_remediation_budgets(self) -> Settings:
+        # One AI request must fit inside the remediation job with a 30 s reserve for guards,
+        # re-scan and persistence; a lease must expire before the job's own deadline.
+        if self.remediation_ai_request_timeout_seconds >= self.remediation_timeout_seconds - 30:
+            raise ValueError(
+                "remediation_ai_request_timeout_seconds must be less than "
+                "remediation_timeout_seconds - 30"
+            )
+        if self.remediation_lease_seconds >= self.remediation_timeout_seconds:
+            raise ValueError(
+                "remediation_lease_seconds must be less than remediation_timeout_seconds"
             )
         return self
 

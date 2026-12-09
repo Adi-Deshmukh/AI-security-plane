@@ -57,9 +57,9 @@ def _running(lifecycle: RemediationLifecycle) -> Remediation:
 
 
 def test_state_sets_partition_all_states() -> None:
-    assert ACTIVE_REMEDIATION_STATES | TERMINAL_REMEDIATION_STATES == set(RemediationState)
+    assert set(RemediationState) == ACTIVE_REMEDIATION_STATES | TERMINAL_REMEDIATION_STATES
     assert not ACTIVE_REMEDIATION_STATES & TERMINAL_REMEDIATION_STATES
-    assert REJECTED_REASON_CODES | FAILED_REASON_CODES == set(RemediationReasonCode)
+    assert set(RemediationReasonCode) == REJECTED_REASON_CODES | FAILED_REASON_CODES
     assert not REJECTED_REASON_CODES & FAILED_REASON_CODES
     assert all(value == value.lower() for value in RemediationState)
     assert all(value == value.lower() for value in RemediationReasonCode)
@@ -86,7 +86,7 @@ def test_start_moves_queued_to_running(lifecycle: RemediationLifecycle) -> None:
 
 def test_start_on_running_raises(lifecycle: RemediationLifecycle) -> None:
     r = _running(lifecycle)
-    with pytest.raises(InvalidRemediationTransition, match="running -> running"):
+    with pytest.raises(InvalidRemediationTransition, match="from running to running"):
         lifecycle.start(r)
 
 
@@ -120,9 +120,7 @@ def test_worker_can_never_reach_operator_states(lifecycle: RemediationLifecycle)
 
 
 @pytest.mark.parametrize("source", [RemediationState.QUEUED, RemediationState.RUNNING])
-def test_fail_from_active_states(
-    lifecycle: RemediationLifecycle, source: RemediationState
-) -> None:
+def test_fail_from_active_states(lifecycle: RemediationLifecycle, source: RemediationState) -> None:
     r = _running(lifecycle) if source is RemediationState.RUNNING else _remediation()
     lifecycle.fail(r, RemediationReasonCode.PROVIDER_ERROR)
     assert r.status == RemediationState.FAILED
@@ -192,7 +190,7 @@ def test_operator_decision_from_rejected_raises(
 ) -> None:
     r = _running(lifecycle)
     lifecycle.reject(r, RemediationReasonCode.PATH_ESCAPE)
-    with pytest.raises(InvalidRemediationTransition, match="rejected -> "):
+    with pytest.raises(InvalidRemediationTransition, match="from rejected to "):
         getattr(lifecycle, decision)(r, ACTOR)
     assert r.decided_at is None
 
