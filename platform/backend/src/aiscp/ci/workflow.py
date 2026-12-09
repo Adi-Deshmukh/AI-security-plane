@@ -45,7 +45,11 @@ jobs:
           BEFORE: ${{{{ github.event.before }}}}
           AFTER: ${{{{ github.sha }}}}
         run: |
-          curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-all-errors \\
+          if [ -z "$AISCP_TRIGGER_TOKEN" ]; then
+            echo "::error::AISCP_TRIGGER_TOKEN secret is missing; reinstall push scans."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-connrefused \\
             -X POST "$AISCP_URL" \\
             -H "Authorization: Bearer $AISCP_TRIGGER_TOKEN" \\
             -H "Content-Type: application/json" \\

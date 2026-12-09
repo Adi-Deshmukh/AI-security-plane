@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from aiscp.audit.models import AuditAction, AuditEvent
 from aiscp.ci.router import get_github_ci_client
+from aiscp.ci.service import CiInstallService
 from aiscp.ci.workflow import SECRET_NAME, WORKFLOW_PATH, render_workflow
 from aiscp.core.config import Settings
 from aiscp.core.scope import DEFAULT_ORGANIZATION_ID, Scope
@@ -332,4 +333,41 @@ def test_persistent_connection_drops_still_mark_failed(
     assert response.status_code == 502, response.text
     db_session.refresh(repo)
     assert repo.ci_status == "failed"
+    assert github.commits == []
+
+
+def test_refresh_workflow_repoints_installed_workflow_without_rotating_token(
+    ci_client: TestClient,
+    github: FakeCiGitHub,
+    db_session: Session,
+    api_settings: Settings,
+) -> None:
+    """Quick 261210-3ng: a new tunnel URL reaches installed workflows; the token is kept."""
+    repo = _repo(db_session)
+    assert ci_client.post(_install_url(repo)).status_code == 200
+    token_before = github.decrypt_secret(SECRET_NAME)
+    commits_before = len(github.commits)
+    scope = Scope(organization_id=DEFAULT_ORGANIZATION_ID, user_id=uuid.UUID(int=0))
+
+    same = CiInstallService(db_session, api_settings, github.client())
+    assert same.refresh_workflow(scope, repo.id) == "unchanged"
+    assert len(github.commits) == commits_before
+
+    new_url = "https://new-tunnel.example.com"
+    moved_settings = api_settings.model_copy(update={"public_base_url": AnyHttpUrl(new_url)})
+    moved = CiInstallService(db_session, moved_settings, github.client())
+    assert moved.refresh_workflow(scope, repo.id) == "updated"
+    assert github.files[("main", WORKFLOW_PATH)] == render_workflow(
+        AnyHttpUrl(new_url), "main"
+    ).encode("utf-8")
+    assert github.decrypt_secret(SECRET_NAME) == token_before
+
+
+def test_refresh_workflow_ignores_repositories_not_installed(
+    ci_client: TestClient, github: FakeCiGitHub, db_session: Session, api_settings: Settings
+) -> None:
+    repo = _repo(db_session)
+    scope = Scope(organization_id=DEFAULT_ORGANIZATION_ID, user_id=uuid.UUID(int=0))
+    service = CiInstallService(db_session, api_settings, github.client())
+    assert service.refresh_workflow(scope, repo.id) is None
     assert github.commits == []

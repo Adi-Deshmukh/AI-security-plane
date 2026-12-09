@@ -257,6 +257,34 @@ class CiInstallService:
         )
         return InstallResult(repository=repo, workflow=change)
 
+    def refresh_workflow(self, scope: Scope, repository_id: uuid.UUID) -> WorkflowChange | None:
+        """Re-commit an installed workflow whose content is out of date (quick 261210-3ng).
+
+        The workflow embeds ``AISCP_PUBLIC_BASE_URL``, and a quick tunnel gets a new URL on every
+        restart, so an installed workflow can keep posting to a dead URL. This renders the
+        current workflow and commits it only when GitHub holds different content. The trigger
+        token is not rotated. Returns None when the repository is not installed or the workflow
+        cannot be rendered. Raises AppError on a GitHub failure (the caller logs it); the
+        install state is left unchanged.
+        """
+        repo = self._repos.get(scope.organization_id, repository_id)
+        base_url = self._settings.public_base_url
+        if repo is None or base_url is None or repo.ci_status != CiStatus.INSTALLED.value:
+            return None
+        try:
+            workflow = render_workflow(base_url, repo.default_branch).encode("utf-8")
+        except WorkflowRenderError:
+            return None
+        gh_token = self._github_token(scope)
+        try:
+            change = self._commit_workflow(gh_token, repo, workflow)
+        except ProviderError as exc:
+            _code, problem = _provider_failure(exc)
+            raise problem from None
+        if change != "unchanged":
+            _log.info("ci.workflow.refreshed", repository_id=str(repo.id), workflow_change=change)
+        return change
+
     def _github_token(self, scope: Scope) -> SecretStr:
         try:
             return CredentialService(self._session, self._settings).reveal_for_internal_use(
