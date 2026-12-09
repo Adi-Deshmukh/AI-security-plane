@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Completed 04-10-PLAN.md (Phase 4 complete)
-last_updated: "2026-12-09T12:51:58.514Z"
+stopped_at: Completed quick 261209-aut (auto fix proposals)
+last_updated: "2026-12-09T13:49:24.574Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 6
@@ -128,6 +128,7 @@ Recent decisions affecting current work:
 - [Phase 04-ai-remediation]: 04-08: Accept is rendered from the server accept_allowed flag only; the status region is always mounted (tabIndex=-1) for post-mutation focus; explanation stays a plain text node with a no-anchor test
 - [Phase 04-ai-remediation]: 04-09: the test-only fake remediation LLM is guarded by env != production and the *_test/*_e2e DB suffix at startup; fake attempts are labelled test-fake / fake-remediation-1; the E2E configures then removes a dummy AI key
 - [Phase 04-ai-remediation]: 04-10: ADR 0008 records the remediation pipeline with Docker sandbox validation as Planned (V2-08); operator visually approved the AI Fix Proposal card in light and dark themes
+- [Phase quick-261209-aut]: 261209-aut: completed scans auto-queue fix proposals for new/reopened findings (cap remediation_auto_max_per_scan=25, severity-ordered); manual Propose button removed; ADR 0008 section 10 updated
 
 ### Pending Todos
 
@@ -147,6 +148,7 @@ Recent decisions affecting current work:
 |----|------|----------|---------|--------|
 | 261208-n6d | Fix Phase 1 review criticals before Phase 3 | BE-CR-01, BE-WR-06, FE-CR-01, FE-WR-09, BE-WR-03, BE-WR-04 | f22e66e, 94f470a, da717cd, 96e7ce5, b4ec2e7, 86fd6c7 | complete: backend 586, frontend 96, e2e 11/11 smoke + 2/2 Playwright |
 | 261208-nos | Fix Phase 2 review warnings Phase 3 depends on | WR-01, WR-02, WR-03, WR-09, WR-10 | 23e2a02, 6c1801d, 4dc04ab, 57c94ad, ddb128b, 3775c52, e6e1113, 1614a54 | complete: backend 621, frontend 109, e2e 11/11 smoke + 2/2 Playwright; adds migration 0003 (Phase 3 uses 0004); WR-04..08 + IN-* open |
+| 261209-aut | Automatically generate AI fix proposals after scans | scan-finalize auto-queue (new/reopened only, cap 25/scan), manual Propose button removed | cb650d5, 2c7678a, bb86d72, 4e384b9, 79e373f, e27aebc, abae3d1 | complete: backend 1532 passed (1 unrelated latency-budget flake under load), frontend 196 passed, e2e 3/3 specs passed |
 
 ## Deferred Items
 
@@ -156,6 +158,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-09T12:51:58.508Z
-Stopped at: Completed 04-10-PLAN.md (Phase 4 complete)
+Last session: 2026-12-09T13:49:24.535Z
+Stopped at: Completed quick 261209-aut (auto fix proposals)
 Resume file: None
