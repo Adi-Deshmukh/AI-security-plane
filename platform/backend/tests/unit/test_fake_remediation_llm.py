@@ -5,11 +5,15 @@ from __future__ import annotations
 import threading
 
 import pytest
+from pydantic import SecretStr
 
 from aiscp.ai.client import CallBudget, LLMCancelledError
+from aiscp.ai.types import AiProviderRuntime
+from aiscp.core.config import load_settings
 from aiscp.devtools.fake_remediation_llm import (
     FAKE_PROVENANCE,
     FakeRemediationLLMClient,
+    fake_remediation_client_factory,
 )
 from aiscp.remediation.prompt import build_remediation_prompt
 from aiscp.remediation.proposal import ProposalInvalid, RemediationProposal, parse_proposal
@@ -96,11 +100,6 @@ def test_close_is_a_no_op() -> None:
 
 
 def test_factory_ignores_runtime_and_returns_a_fake() -> None:
-    from aiscp.ai.types import AiProviderRuntime
-    from aiscp.core.config import load_settings
-    from aiscp.devtools.fake_remediation_llm import fake_remediation_client_factory
-    from pydantic import SecretStr
-
     runtime = AiProviderRuntime(
         provider="openai", model="gpt-real", base_url=None, api_key=SecretStr("sk-real")
     )

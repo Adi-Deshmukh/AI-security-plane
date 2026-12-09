@@ -124,6 +124,8 @@ class Settings(BaseSettings):
     scan_workdir_root: Path | None = None
     scan_clone_source_override_dir: Path | None = None
     scan_test_hold_seconds: Annotated[float, Field(ge=0.0, le=30.0)] = 0.0
+    # TEST ONLY: deterministic fake remediation provider for E2E; guarded like the override dir.
+    remediation_test_fake_llm: bool = False
     # AI remediation (Phase 4, ADR 0008)
     remediation_context_lines: Annotated[int, Field(ge=5, le=50)] = 20
     remediation_max_finding_span_lines: Annotated[int, Field(ge=1, le=200)] = 40
@@ -325,7 +327,8 @@ class Settings(BaseSettings):
     def _check_test_only_scan_settings(self) -> Settings:
         override = self.scan_clone_source_override_dir
         hold = self.scan_test_hold_seconds
-        if override is None and hold == 0.0:
+        fake_llm = self.remediation_test_fake_llm
+        if override is None and hold == 0.0 and not fake_llm:
             return self
         try:
             db_name = urlsplit(self.database_url.get_secret_value()).path.lstrip("/")
@@ -337,6 +340,11 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "scan_clone_source_override_dir is a test-only setting and is not allowed "
                     "with this environment/database"
+                )
+            if fake_llm:
+                raise ValueError(
+                    "remediation_test_fake_llm is a test-only setting and is not allowed with "
+                    "this environment/database"
                 )
             raise ValueError(
                 "scan_test_hold_seconds is a test-only setting and is not allowed with this "

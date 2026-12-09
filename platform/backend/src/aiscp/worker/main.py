@@ -15,6 +15,10 @@ from typing import Any, Protocol
 from aiscp.core.config import Settings
 from aiscp.core.db import SessionFactory, get_engine
 from aiscp.core.logging import configure_logging, get_logger
+from aiscp.devtools.fake_remediation_llm import (
+    FAKE_PROVENANCE,
+    fake_remediation_client_factory,
+)
 from aiscp.health.service import check_migrations
 from aiscp.worker.pipeline import ScanPipeline
 from aiscp.worker.remediation_runner import RemediationWorker
@@ -92,6 +96,9 @@ def run_worker(settings: Settings, *, once: bool = False) -> int:
     stop_event = threading.Event()
     saved_signals = install_signal_handlers(stop_event)
 
+    fake_remediation_llm = settings.remediation_test_fake_llm
+    if fake_remediation_llm:
+        _log.warning("remediation.fake_llm.active")
     _log.info(
         "worker.started",
         worker_id=worker_id,
@@ -107,6 +114,19 @@ def run_worker(settings: Settings, *, once: bool = False) -> int:
 
     try:
         session_factory = SessionFactory(engine)
+        if fake_remediation_llm:
+            remediation_worker = RemediationWorker(
+                settings,
+                session_factory,
+                worker_id=worker_id,
+                stop_event=stop_event,
+                llm_client_factory=fake_remediation_client_factory,
+                provenance_label=lambda _runtime: FAKE_PROVENANCE,
+            )
+        else:
+            remediation_worker = RemediationWorker(
+                settings, session_factory, worker_id=worker_id, stop_event=stop_event
+            )
         workers: Sequence[_RunsOnce] = [
             ScanWorker(
                 settings,
@@ -115,9 +135,7 @@ def run_worker(settings: Settings, *, once: bool = False) -> int:
                 worker_id=worker_id,
                 stop_event=stop_event,
             ),
-            RemediationWorker(
-                settings, session_factory, worker_id=worker_id, stop_event=stop_event
-            ),
+            remediation_worker,
         ]
         if once:
             for worker in workers:
