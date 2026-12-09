@@ -375,8 +375,9 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
           <h3 className="text-base font-semibold">No fix proposed yet</h3>
           <p className="max-w-xl text-sm text-muted-foreground">
             After each scan, the configured AI provider automatically proposes a single-file patch
-            for new or reopened findings. Only a redacted window of about 40 lines around the
-            finding, plus the rule details, is sent to the provider.
+            for open findings that have no fix yet, a capped number per scan with the most severe first.
+            Rescan the repository to queue this finding. Only a redacted window of about 40 lines
+            around the finding, plus the rule details, is sent to the provider.
           </p>
           {settingsQuery.data !== undefined && !aiConfigured && (
             <Alert className="w-full max-w-xl text-left">

@@ -61,7 +61,7 @@ describe("RemediationCard", () => {
     renderCard();
     expect(await screen.findByRole("heading", { name: "No fix proposed yet" })).toBeInTheDocument();
     expect(
-      screen.getByText(/automatically proposes a single-file patch for new or reopened findings/),
+      screen.getByText(/automatically proposes a single-file patch\s+for open findings that have no fix yet/),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Fix proposals are generated automatically after each scan."),
