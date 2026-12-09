@@ -854,6 +854,7 @@ export interface components {
             last_seen_scan_id: string | null;
             /** Line */
             line: number;
+            origin?: components["schemas"]["FindingOriginOut"] | null;
             /** Remediation */
             remediation: string;
             /** Repository Full Name */
@@ -915,6 +916,18 @@ export interface components {
             total: number;
         };
         /**
+         * FindingOriginOut
+         * @description Mode and commit of the scan that first detected a finding (quick 261210-3ng).
+         */
+        FindingOriginOut: {
+            /** Commit Sha */
+            commit_sha: string | null;
+            /** Commit Subject */
+            commit_subject: string | null;
+            /** Scan Mode */
+            scan_mode: string | null;
+        };
+        /**
          * FindingOut
          * @description Summary finding row returned by list queries.
          */
@@ -950,6 +963,7 @@ export interface components {
             last_seen_scan_id: string | null;
             /** Line */
             line: number;
+            origin?: components["schemas"]["FindingOriginOut"] | null;
             /** Repository Full Name */
             repository_full_name: string;
             /**
@@ -1551,6 +1565,8 @@ export interface components {
             cancelled_by_email: string | null;
             /** Commit Sha */
             commit_sha: string | null;
+            /** Commit Subject */
+            commit_subject?: string | null;
             counts: components["schemas"]["ScanCountsOut"] | null;
             /**
              * Created At
@@ -1647,6 +1663,8 @@ export interface components {
             cancelled_by_email: string | null;
             /** Commit Sha */
             commit_sha: string | null;
+            /** Commit Subject */
+            commit_subject?: string | null;
             counts: components["schemas"]["ScanCountsOut"] | null;
             /**
              * Created At

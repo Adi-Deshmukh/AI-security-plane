@@ -404,6 +404,16 @@
             "title": "Line",
             "type": "integer"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingOriginOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "remediation": {
             "title": "Remediation",
             "type": "string"
@@ -577,6 +587,51 @@
         "title": "FindingListOut",
         "type": "object"
       },
+      "FindingOriginOut": {
+        "description": "Mode and commit of the scan that first detected a finding (quick 261210-3ng).",
+        "properties": {
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "commit_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Subject"
+          },
+          "scan_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Mode"
+          }
+        },
+        "required": [
+          "scan_mode",
+          "commit_sha",
+          "commit_subject"
+        ],
+        "title": "FindingOriginOut",
+        "type": "object"
+      },
       "FindingOut": {
         "description": "Summary finding row returned by list queries.",
         "properties": {
@@ -656,6 +711,16 @@
           "line": {
             "title": "Line",
             "type": "integer"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingOriginOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "repository_full_name": {
             "title": "Repository Full Name",
@@ -2271,6 +2336,17 @@
             ],
             "title": "Commit Sha"
           },
+          "commit_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Subject"
+          },
           "counts": {
             "anyOf": [
               {
@@ -2613,6 +2689,17 @@
               }
             ],
             "title": "Commit Sha"
+          },
+          "commit_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Subject"
           },
           "counts": {
             "anyOf": [

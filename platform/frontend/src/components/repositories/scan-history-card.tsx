@@ -208,9 +208,19 @@ export function ScanHistoryCard({ repositoryId }: { repositoryId: string }) {
                         </TableCell>
                         <TableCell>
                           {scan.commit_sha ? (
-                            <span className="font-mono text-xs" title={scan.commit_sha}>
-                              {scan.commit_sha.slice(0, 7)}
-                            </span>
+                            <div className="flex max-w-56 flex-col gap-0.5">
+                              <span className="font-mono text-xs" title={scan.commit_sha}>
+                                {scan.commit_sha.slice(0, 7)}
+                              </span>
+                              {scan.commit_subject ? (
+                                <span
+                                  className="truncate text-xs text-muted-foreground"
+                                  title={scan.commit_subject}
+                                >
+                                  {scan.commit_subject}
+                                </span>
+                              ) : null}
+                            </div>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}

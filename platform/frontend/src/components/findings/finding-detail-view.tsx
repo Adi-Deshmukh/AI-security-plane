@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
+import { ScanOriginLabel } from "@/components/scan-origin-label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -106,6 +107,11 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
                 </Badge>
               ) : null}
             </div>
+            <ScanOriginLabel
+              mode={finding.origin?.scan_mode}
+              commitSha={finding.origin?.commit_sha}
+              commitSubject={finding.origin?.commit_subject}
+            />
             <h1 className="text-2xl leading-8 font-semibold">{finding.rule_name}</h1>
             <p className="text-sm text-muted-foreground">
               {finding.repository_full_name} · {finding.scanner}

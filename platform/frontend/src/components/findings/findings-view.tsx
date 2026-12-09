@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { QueryError } from "@/components/query-error";
+import { ScanOriginLabel } from "@/components/scan-origin-label";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -179,6 +180,12 @@ export function FindingsView() {
                               {f.rule_id}
                             </span>
                           </Link>
+                          <ScanOriginLabel
+                            className="mt-1"
+                            mode={f.origin?.scan_mode}
+                            commitSha={f.origin?.commit_sha}
+                            commitSubject={f.origin?.commit_subject}
+                          />
                         </TableCell>
                         <TableCell>
                           <span className="text-sm text-foreground">{f.repository_full_name}</span>
