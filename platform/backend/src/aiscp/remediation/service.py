@@ -28,7 +28,12 @@ from aiscp.remediation.codes import RemediationState
 from aiscp.remediation.lifecycle import RemediationLifecycle
 from aiscp.remediation.models import Remediation
 from aiscp.remediation.repository import RemediationRepository
-from aiscp.remediation.schemas import RemediationListOut, RemediationOut, checks_allow_accept
+from aiscp.remediation.schemas import (
+    RemediationListOut,
+    RemediationOut,
+    checks_allow_accept,
+    checks_have_failure,
+)
 from aiscp.repositories.repository import RepositoryRepository
 from aiscp.scanner.files import is_excluded
 from aiscp.settings.models import CredentialKind
@@ -333,6 +338,84 @@ class RemediationService:
                 "attempt_number": remediation.attempt_number,
                 "scan_id": str(scan_id),
                 "trigger": "scan_auto",
+            },
+        )
+        self._session.flush()
+        return remediation
+
+    def requeue_failed_proposal(
+        self, organization_id: uuid.UUID, remediation_id: uuid.UUID
+    ) -> Remediation | None:
+        """Replace a proposal with a FAILED check by a fresh queued attempt (quick 261210-0z1).
+
+        A failed patch is never pushed to GitHub (a pushed branch runs the repository's CI).
+        The platform discards it (superseded) and asks again, within the per-finding attempt
+        cap, so the operator's only decision stays merge or close. Returns the new attempt, or
+        None when the proposal is not eligible (not current, no FAILED check, cap reached, ...).
+        """
+        proposal = self._session.scalar(
+            select(Remediation).where(
+                Remediation.id == remediation_id,
+                Remediation.organization_id == organization_id,
+            )
+        )
+        if (
+            proposal is None
+            or proposal.status != RemediationState.PROPOSED.value
+            or not checks_have_failure(proposal.checks)
+            or not self._ai_configured_for(organization_id)
+        ):
+            return None
+        finding = self._session.scalar(
+            select(Finding)
+            .where(Finding.id == proposal.finding_id, Finding.organization_id == organization_id)
+            .with_for_update()
+        )
+        if finding is None or finding.status not in _ELIGIBLE_FINDING_STATUSES:
+            return None
+        repo = self._repos.get(organization_id, finding.repository_id)
+        if repo is None or not repo.can_read:
+            return None
+        current = self._repo.find_current(organization_id, finding.id, for_update=True)
+        if current is None or current.id != proposal.id:
+            return None
+        if self._repo.find_active(organization_id, finding.id) is not None:
+            return None
+        used = self._repo.count_for_finding(organization_id, finding.id)
+        if used >= self._settings.remediation_max_attempts_per_finding:
+            return None
+
+        remediation = Remediation(
+            id=uuid.uuid7(),
+            organization_id=organization_id,
+            repository_id=finding.repository_id,
+            finding_id=finding.id,
+            attempt_number=used + 1,
+            status=RemediationState.QUEUED.value,
+            commit_sha=finding.commit_sha,
+            file_path=finding.file_path,
+            requested_by=None,
+            max_attempts=self._settings.remediation_max_job_attempts,
+        )
+        try:
+            with self._session.begin_nested():
+                self._lifecycle.supersede(proposal)
+                self._repo.add(remediation)
+                self._session.flush()
+        except IntegrityError:
+            return None  # a concurrent request queued an attempt first
+        self._audit.record(
+            organization_id=organization_id,
+            action=AuditAction.REMEDIATION_REQUESTED,
+            actor_user_id=None,
+            target_type="remediation",
+            target_id=str(remediation.id),
+            metadata={
+                "remediation_id": str(remediation.id),
+                "finding_id": str(finding.id),
+                "attempt_number": remediation.attempt_number,
+                "superseded_remediation_id": str(proposal.id),
+                "trigger": "auto_retry_failed_checks",
             },
         )
         self._session.flush()

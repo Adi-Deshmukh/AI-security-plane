@@ -38,7 +38,7 @@ from aiscp.remediation.pr_models import RemediationPullRequest
 from aiscp.remediation.router import get_github_pull_client
 from aiscp.repositories.models import Repository
 from aiscp.settings.service import CredentialService
-from aiscp.worker.auto_publish import auto_accept_and_publish
+from aiscp.worker.auto_publish import AutoOutcome, auto_accept_and_publish
 
 OWNER, NAME, PATH = "acme", "svc", "app/main.py"
 TOKEN = "ghp_pullrequesttesttoken0123456789abcd"
@@ -634,7 +634,7 @@ class _BorrowedSession:
 
 def _auto(
     db: Session, settings: Settings, github: FakeGitHub, rem: Remediation, *, enabled: bool = True
-) -> bool:
+) -> AutoOutcome:
     return auto_accept_and_publish(
         settings=settings.model_copy(update={"remediation_auto_publish": enabled}),
         session_factory=cast("Callable[[], Session]", lambda: _BorrowedSession(db)),
@@ -648,7 +648,7 @@ def test_auto_publish_accepts_fully_passing_proposal_and_opens_pr(
     pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
 ) -> None:
     rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
-    assert _auto(db_session, api_settings, github, rem) is True
+    assert _auto(db_session, api_settings, github, rem) is AutoOutcome.PUBLISHED
     db_session.refresh(rem)
     assert rem.status == "accepted"
     assert rem.decided_by is None
@@ -685,7 +685,7 @@ def test_auto_publish_opens_pr_when_originating_rule_not_applicable(
     }
     rem.checks = checks
     db_session.commit()
-    assert _auto(db_session, api_settings, github, rem) is True
+    assert _auto(db_session, api_settings, github, rem) is AutoOutcome.PUBLISHED
     db_session.refresh(rem)
     assert rem.status == "accepted"
     body = github.pulls[1]["body"]
@@ -711,7 +711,7 @@ def test_auto_publish_requires_patch_guards_and_rescan_passed(
     checks["checks"][check_index]["result"] = "not_applicable"
     rem.checks = checks
     db_session.commit()
-    assert _auto(db_session, api_settings, github, rem) is False
+    assert _auto(db_session, api_settings, github, rem) is not AutoOutcome.PUBLISHED
     db_session.refresh(rem)
     assert rem.status == "proposed"
     assert github.pulls == {}
@@ -721,11 +721,12 @@ def test_auto_publish_respects_disabled_flag_and_failed_checks(
     pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
 ) -> None:
     rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
-    assert _auto(db_session, api_settings, github, rem, enabled=False) is False
+    assert _auto(db_session, api_settings, github, rem, enabled=False) is AutoOutcome.SKIPPED
     failed = _seed(
         db_session, DEFAULT_ORGANIZATION_ID, status="proposed", failed_check=True, repo_num=9103
     )
-    assert _auto(db_session, api_settings, github, failed) is False
+    # No AI configured here, so it cannot be replaced either: it is never pushed.
+    assert _auto(db_session, api_settings, github, failed) is AutoOutcome.SKIPPED
     assert github.pulls == {}
 
 
@@ -734,7 +735,7 @@ def test_auto_publish_failure_keeps_fix_accepted_for_manual_retry(
 ) -> None:
     rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
     github.commit({PATH: ORIGINAL.replace(b"eval(x)", b"exec(x)")}, "main")  # lines moved on
-    assert _auto(db_session, api_settings, github, rem) is False
+    assert _auto(db_session, api_settings, github, rem) is AutoOutcome.FAILED
     db_session.refresh(rem)
     assert rem.status == "accepted"
     assert github.pulls == {}

@@ -512,3 +512,65 @@ def test_new_findings_take_the_cap_before_the_backlog(
     queued_ids = {row.finding_id for row in _remediations(committed_session_factory, repo.id)}
     assert new_low in queued_ids
     assert len(queued_ids & set(backlog)) == 1
+
+
+# -- quick 261210-0z1: the idle worker loop runs the auto-publish sweep -----------------------
+
+
+def test_idle_worker_loop_runs_the_auto_publish_sweep_throttled(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import aiscp.worker.remediation_runner as runner_mod
+
+    calls: list[int] = []
+    stop = threading.Event()
+    ticks = iter([0.0, 1.0, 100.0])
+
+    def fake_sweep(**kwargs: object) -> None:
+        calls.append(1)
+        if len(calls) == 2:
+            stop.set()
+
+    def mono() -> float:
+        try:
+            return next(ticks)
+        except StopIteration:
+            stop.set()
+            return 1000.0
+
+    monkeypatch.setattr(runner_mod, "sweep_auto_publish", fake_sweep)
+    worker = RemediationWorker(
+        auto_settings.model_copy(
+            update={"remediation_auto_publish_sweep_seconds": 60, "worker_poll_interval_seconds": 0}
+        ),
+        committed_session_factory,
+        worker_id="w-sweep",
+        stop_event=stop,
+        monotonic_clock=mono,
+    )
+    monkeypatch.setattr(worker, "run_once", lambda: False)
+    worker.run_forever()
+    # t=0 sweeps, t=1 is inside the 60 s window, t=100 sweeps again.
+    assert len(calls) == 2
+
+
+def test_sweep_errors_never_stop_the_worker(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import aiscp.worker.remediation_runner as runner_mod
+
+    def boom(**kwargs: object) -> None:
+        raise RuntimeError("github down")
+
+    monkeypatch.setattr(runner_mod, "sweep_auto_publish", boom)
+    worker = RemediationWorker(
+        auto_settings,
+        committed_session_factory,
+        worker_id="w-sweep-err",
+        stop_event=threading.Event(),
+    )
+    worker.sweep_once()  # logged, not raised

@@ -74,7 +74,7 @@ from aiscp.scanner.types import Deadline
 from aiscp.settings.models import CredentialKind
 from aiscp.settings.service import CredentialService
 from aiscp.worker.ai_stage import ClientFactory
-from aiscp.worker.auto_publish import auto_accept_and_publish
+from aiscp.worker.auto_publish import auto_accept_and_publish, sweep_auto_publish
 from aiscp.worker.remediation_queue import ClaimedRemediation, RemediationQueue
 from aiscp.worker.sources import PipelineFailure, RepositoryRef, clone_source_for
 
@@ -266,7 +266,7 @@ class RemediationWorker:
         return True
 
     def _auto_publish(self, claimed: ClaimedRemediation) -> None:
-        """Auto-accept a fully passing proposal and open its PR; never fails the attempt."""
+        """Auto-accept + publish, or replace a failed proposal; never fails the attempt."""
         try:
             auto_accept_and_publish(
                 settings=self._settings,
@@ -284,11 +284,35 @@ class RemediationWorker:
             )
 
     def run_forever(self) -> None:
-        """Continuously recover and run queued attempts until ``stop_event`` is set."""
+        """Continuously recover and run queued attempts until ``stop_event`` is set.
+
+        When idle, the auto-publish sweep (quick 261210-0z1) runs at most once per
+        ``remediation_auto_publish_sweep_seconds``.
+        """
+        last_sweep = float("-inf")
         while not self._stop_event.is_set():
             processed = self.run_once()
-            if not processed:
-                self._stop_event.wait(self._settings.worker_poll_interval_seconds)
+            if processed:
+                continue
+            now = self._mono_clock()
+            if now - last_sweep >= self._settings.remediation_auto_publish_sweep_seconds:
+                last_sweep = now
+                self.sweep_once()
+            self._stop_event.wait(self._settings.worker_poll_interval_seconds)
+
+    def sweep_once(self) -> None:
+        """Publish fixes the inline auto-publish missed; never stops the worker loop."""
+        try:
+            sweep_auto_publish(
+                settings=self._settings,
+                session_factory=self._session_factory,
+                client_factory=self._pull_client_factory,
+                clock=self._clock,
+            )
+        except Exception as exc:
+            _log.warning(
+                "remediation.auto_publish.sweep_unexpected_error", error_class=type(exc).__name__
+            )
 
     # -- inputs -----------------------------------------------------------------------------------
 

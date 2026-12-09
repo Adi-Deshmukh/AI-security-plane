@@ -135,6 +135,9 @@ class Settings(BaseSettings):
     # Quick 261209-u41: auto-accept a proposal whose static checks ALL passed (no FAILED and no
     # NOT_APPLICABLE) and open its pull request. Merging still needs an operator click.
     remediation_auto_publish: bool = True
+    # Quick 261210-0z1: the worker retries a failed automatic PR publish with backoff.
+    remediation_auto_publish_max_attempts: Annotated[int, Field(ge=1, le=20)] = 5
+    remediation_auto_publish_sweep_seconds: Annotated[int, Field(ge=5, le=3600)] = 60
     remediation_max_changed_lines: Annotated[int, Field(ge=1, le=400)] = 60
     remediation_max_replacement_bytes: Annotated[int, Field(ge=64, le=65536)] = 8192
     remediation_max_file_bytes: Annotated[int, Field(ge=1024, le=2000000)] = 1000000

@@ -80,6 +80,7 @@ class Remediation(CreatedAtMixin, Base):
             name="decided_requires_actor_time",
         ),
         CheckConstraint("commit_sha ~ '^[0-9a-f]{40}$'", name="commit_sha_hex40"),
+        CheckConstraint("auto_publish_attempts >= 0", name="auto_publish_attempts_nonnegative"),
         CheckConstraint("blob_sha IS NULL OR blob_sha ~ '^[0-9a-f]{40}$'", name="blob_sha_hex40"),
         CheckConstraint(
             "diff_sha256 IS NULL OR diff_sha256 ~ '^[0-9a-f]{64}$'", name="diff_sha256_hex64"
@@ -147,3 +148,11 @@ class Remediation(CreatedAtMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Quick 261210-0z1: persisted retry state for the worker's automatic PR publish.
+    auto_publish_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    auto_publish_next_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    auto_publish_error: Mapped[str | None] = mapped_column(Text, nullable=True)

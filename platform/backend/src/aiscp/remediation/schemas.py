@@ -77,6 +77,14 @@ def checks_allow_accept(raw: Mapping[str, Any] | None) -> bool:
     return all(check.result != CheckResult.FAILED.value for check in parsed.checks)
 
 
+def checks_have_failure(raw: Mapping[str, Any] | None) -> bool:
+    """True when parseable checks JSON records at least one FAILED check."""
+    parsed = parse_checks(raw)
+    return parsed is not None and any(
+        check.result == CheckResult.FAILED.value for check in parsed.checks
+    )
+
+
 _AUTO_PUBLISH_REQUIRED_PASSED: Final = frozenset(
     {CheckName.PATCH_GUARDS.value, CheckName.NEW_FINDINGS.value}
 )
