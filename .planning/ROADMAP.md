@@ -100,7 +100,7 @@ Plans:
 **UI hint**: yes
 
 ### Phase 5: Remediation Pull Requests
-**Goal**: A validated remediation reaches GitHub as a reviewable draft PR only after the operator approves it explicitly, and the platform never merges
+**Goal**: An accepted, statically re-scanned remediation reaches GitHub as a reviewable draft PR only after the operator approves it explicitly, and the platform never merges
 **Mode:** mvp
 **Depends on**: Phase 4
 **Requirements**: PR-01, PR-02, PR-03
