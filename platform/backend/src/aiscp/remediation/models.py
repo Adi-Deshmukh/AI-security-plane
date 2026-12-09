@@ -128,7 +128,9 @@ class Remediation(CreatedAtMixin, Base):
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     model_confidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     model_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    checks: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # none_as_null: Python None must be SQL NULL (not JSON 'null') so the
+    # patch_states_require_diff CHECK cannot be bypassed by an unset checks payload.
+    checks: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     requested_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

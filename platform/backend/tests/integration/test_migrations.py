@@ -34,6 +34,7 @@ EXPECTED_TABLES = {
     "scan_file_errors",
     "findings",
     "finding_history",
+    "remediations",
 }
 # Tables that are not owned by a single tenant.
 NON_TENANT_TABLES = {"organizations", "users"}
@@ -503,3 +504,97 @@ def test_0006_ai_status_values_round_trip(
         run_alembic(migrated_database, "upgrade", "head")
         with raw_engine.begin() as conn:
             conn.execute(text("DELETE FROM repositories WHERE id = :id"), {"id": repo_id})
+
+
+def test_0007_remediations_round_trip(
+    migrated_database: str, raw_engine: Engine, default_org_id: uuid.UUID
+) -> None:
+    """0007 creates remediations and widens the audit CHECK; downgrade keeps history NOT VALID."""
+    repo_id = uuid.uuid7()
+    finding_id = uuid.uuid7()
+    audit_id = uuid.uuid7()
+    with raw_engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO repositories "
+                "(id, organization_id, provider, provider_repo_id, owner, name, full_name, "
+                "clone_url, default_branch, connection_status, last_scan_status) "
+                "VALUES (:id, :org, 'github', 907, 'acme', 'p7-rem', 'acme/p7-rem', "
+                "'https://github.com/acme/p7-rem.git', 'main', 'connected', 'completed')"
+            ),
+            {"id": repo_id, "org": default_org_id},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO findings (id, organization_id, repository_id, fingerprint, rule_id, "
+                "rule_name, category, severity, scanner, file_path, line, description, evidence, "
+                "remediation, commit_sha, first_seen_at, last_seen_at, status, "
+                "status_changed_at) VALUES (:id, :org, :repo, :fp, 'INJ-SQL-01', 'SQL concat', "
+                "'injection', 'high', 'aiscp-pattern-rules', 'app.py', 10, 'd', 'e', 'r', :sha, "
+                "now(), now(), 'open', now())"
+            ),
+            {
+                "id": finding_id,
+                "org": default_org_id,
+                "repo": repo_id,
+                "fp": "d" * 64,
+                "sha": "a" * 40,
+            },
+        )
+        conn.execute(
+            text(
+                "INSERT INTO remediations (id, organization_id, repository_id, finding_id, "
+                "attempt_number, status, commit_sha, file_path, diff, diff_sha256, checks, "
+                "finished_at, decided_at, max_attempts) VALUES (:id, :org, :repo, :finding, 1, "
+                "'accepted', :sha, 'app.py', 'diff', :dsha, '{}'::jsonb, now(), now(), 2)"
+            ),
+            {
+                "id": uuid.uuid7(),
+                "org": default_org_id,
+                "repo": repo_id,
+                "finding": finding_id,
+                "sha": "a" * 40,
+                "dsha": "c" * 64,
+            },
+        )
+        conn.execute(
+            text(
+                "INSERT INTO audit_events (id, organization_id, action, target_type) "
+                "VALUES (:id, :org, 'remediation.accepted', 'remediation')"
+            ),
+            {"id": audit_id, "org": default_org_id},
+        )
+
+    try:
+        run_alembic(migrated_database, "downgrade", "0006")
+        assert "remediations" not in _public_tables(raw_engine)
+        with raw_engine.connect() as conn:
+            validated = conn.execute(
+                text(
+                    "SELECT convalidated FROM pg_constraint "
+                    "WHERE conname = 'ck_audit_events_action'"
+                )
+            ).scalar_one()
+            kept = conn.execute(
+                text("SELECT count(*) FROM audit_events WHERE id = :id"), {"id": audit_id}
+            ).scalar_one()
+        assert validated is False
+        assert kept == 1
+        with pytest.raises(IntegrityError), raw_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO audit_events (id, organization_id, action) "
+                    "VALUES (:id, :org, 'remediation.proposed')"
+                ),
+                {"id": uuid.uuid7(), "org": default_org_id},
+            )
+        run_alembic(migrated_database, "upgrade", "head")
+        assert "remediations" in _public_tables(raw_engine)
+        run_alembic(migrated_database, "check")
+    finally:
+        run_alembic(migrated_database, "upgrade", "head")
+        with raw_engine.begin() as conn:
+            conn.execute(text("DELETE FROM repositories WHERE id = :id"), {"id": repo_id})
+            conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only"))
+            conn.execute(text("DELETE FROM audit_events WHERE id = :id"), {"id": audit_id})
+            conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only"))
