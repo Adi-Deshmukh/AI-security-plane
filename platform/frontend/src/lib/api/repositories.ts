@@ -18,6 +18,8 @@ export type RepositoryCommitOut = Schemas["RepositoryCommitOut"];
 export type RepositoryCreate = Schemas["RepositoryCreate"];
 export type ConnectionStatusName = RepositoryOut["connection_status"];
 export type ScanStatusName = RepositoryOut["last_scan_status"];
+export type CiStatusName = RepositoryOut["ci_status"];
+export type CiInstallOut = Schemas["CiInstallOut"];
 
 export const REPOSITORIES_KEY = ["repositories"] as const;
 export const GITHUB_AVAILABLE_KEY = ["repositories", "github-available"] as const;
@@ -105,6 +107,29 @@ export function useSyncRepository() {
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY });
       queryClient.setQueryData(repositoryDetailKey(updated.id), updated);
+    },
+  });
+}
+
+/** Install or reinstall the GitHub Actions push-scan trigger (quick 261210-1uq). */
+export function useInstallCi() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (id: string) =>
+      unwrap(
+        api.POST("/api/v1/repositories/{repository_id}/ci/install", {
+          params: { path: { repository_id: id } },
+        }),
+      ),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY });
+      queryClient.setQueryData(repositoryDetailKey(result.repository.id), result.repository);
+    },
+    onError: (_error, id) => {
+      // A failed install is recorded on the repository (ci_status=failed); refetch it.
+      void queryClient.invalidateQueries({ queryKey: repositoryDetailKey(id) });
+      void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY });
     },
   });
 }

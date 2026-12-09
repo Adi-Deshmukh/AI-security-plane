@@ -113,6 +113,92 @@
         "title": "AuthState",
         "type": "object"
       },
+      "CiInstallOut": {
+        "properties": {
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryOut"
+          },
+          "workflow": {
+            "enum": [
+              "created",
+              "updated",
+              "unchanged"
+            ],
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "workflow"
+        ],
+        "title": "CiInstallOut",
+        "type": "object"
+      },
+      "CiPushIn": {
+        "additionalProperties": false,
+        "description": "Body sent by the installed workflow. Bounded fields keep the request small.",
+        "properties": {
+          "after": {
+            "maxLength": 40,
+            "minLength": 40,
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "maxLength": 40,
+            "minLength": 40,
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "Before",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^refs/[\\x21-\\x7e]+$",
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "ref"
+        ],
+        "title": "CiPushIn",
+        "type": "object"
+      },
+      "CiPushOut": {
+        "properties": {
+          "scan_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Id"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "coalesced",
+              "ignored"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CiPushOut",
+        "type": "object"
+      },
       "CredentialMetadata": {
         "properties": {
           "configured": {
@@ -1750,6 +1836,51 @@
             "description": "Whether the token can write to the repository. null = unknown (fine-grained PATs do not expose per-repository token permissions); verified when a write is attempted.",
             "title": "Can Write"
           },
+          "ci_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed error code of the last install.",
+            "title": "Ci Error"
+          },
+          "ci_installed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci Installed At"
+          },
+          "ci_status": {
+            "default": "not_installed",
+            "enum": [
+              "not_installed",
+              "installed",
+              "failed"
+            ],
+            "title": "Ci Status",
+            "type": "string"
+          },
+          "ci_token_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci Token Last4"
+          },
           "clone_url": {
             "title": "Clone Url",
             "type": "string"
@@ -3141,6 +3272,48 @@
         ]
       }
     },
+    "/api/v1/ci/push": {
+      "post": {
+        "description": "Queue a scan for a push to the repository's default branch (GitHub Actions trigger).",
+        "operationId": "ci_push_api_v1_ci_push_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CiPushIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiPushOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ci Push",
+        "tags": [
+          "ci"
+        ]
+      }
+    },
     "/api/v1/findings": {
       "get": {
         "description": "List tenant-scoped findings matching optional filter criteria.",
@@ -4216,6 +4389,50 @@
           }
         },
         "summary": "Get Repository",
+        "tags": [
+          "repositories"
+        ]
+      }
+    },
+    "/api/v1/repositories/{repository_id}/ci/install": {
+      "post": {
+        "description": "Install (or reinstall, rotating the trigger token) the push-scan workflow.",
+        "operationId": "install_ci_api_v1_repositories__repository_id__ci_install_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repository_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repository Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiInstallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Ci",
         "tags": [
           "repositories"
         ]

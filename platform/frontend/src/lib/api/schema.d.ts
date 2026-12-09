@@ -81,6 +81,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ci Push
+         * @description Queue a scan for a push to the repository's default branch (GitHub Actions trigger).
+         */
+        post: operations["ci_push_api_v1_ci_push_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/findings": {
         parameters: {
             query?: never;
@@ -479,6 +499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/repositories/{repository_id}/ci/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Ci
+         * @description Install (or reinstall, rotating the trigger token) the push-scan workflow.
+         */
+        post: operations["install_ci_api_v1_repositories__repository_id__ci_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repositories/{repository_id}/scans": {
         parameters: {
             query?: never;
@@ -707,6 +747,37 @@ export interface components {
             csrf_token: string;
             /** Email */
             email: string;
+        };
+        /** CiInstallOut */
+        CiInstallOut: {
+            repository: components["schemas"]["RepositoryOut"];
+            /**
+             * Workflow
+             * @enum {string}
+             */
+            workflow: "created" | "updated" | "unchanged";
+        };
+        /**
+         * CiPushIn
+         * @description Body sent by the installed workflow. Bounded fields keep the request small.
+         */
+        CiPushIn: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Ref */
+            ref: string;
+        };
+        /** CiPushOut */
+        CiPushOut: {
+            /** Scan Id */
+            scan_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "coalesced" | "ignored";
         };
         /** CredentialMetadata */
         CredentialMetadata: {
@@ -1305,6 +1376,21 @@ export interface components {
              * @description Whether the token can write to the repository. null = unknown (fine-grained PATs do not expose per-repository token permissions); verified when a write is attempted.
              */
             can_write: boolean | null;
+            /**
+             * Ci Error
+             * @description Fixed error code of the last install.
+             */
+            ci_error?: string | null;
+            /** Ci Installed At */
+            ci_installed_at?: string | null;
+            /**
+             * Ci Status
+             * @default not_installed
+             * @enum {string}
+             */
+            ci_status: "not_installed" | "installed" | "failed";
+            /** Ci Token Last4 */
+            ci_token_last4?: string | null;
             /** Clone Url */
             clone_url: string;
             /**
@@ -1833,6 +1919,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthState"];
+                };
+            };
+        };
+    };
+    ci_push_api_v1_ci_push_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiPushIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiPushOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2525,6 +2644,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_ci_api_v1_repositories__repository_id__ci_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiInstallOut"];
+                };
             };
             /** @description Validation Error */
             422: {

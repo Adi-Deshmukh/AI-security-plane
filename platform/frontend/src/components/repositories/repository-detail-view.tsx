@@ -22,10 +22,12 @@ import { formatRelative, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
 import { CancelScanButton } from "./cancel-scan-button";
+import { CiInstallButton } from "./ci-install-button";
 import { RemoveRepositoryDialog } from "./repositories-view";
 import { RunScanButton } from "./run-scan-button";
 import { ScanHistoryCard } from "./scan-history-card";
 import {
+  CiStatusBadge,
   ConnectionStatusBadge,
   PermissionBadges,
   ScanStatusBadge,
@@ -114,7 +116,20 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
                 )}
               />
               <PermissionBadges canRead={repo.can_read} canWrite={repo.can_write} />
+              <CiStatusBadge status={repo.ci_status} />
             </div>
+            {repo.ci_status === "failed" ? (
+              <p className="text-sm text-muted-foreground">
+                Push scan setup failed
+                {repo.ci_error ? (
+                  <>
+                    {" "}
+                    (<span className="font-mono text-xs">{repo.ci_error}</span>)
+                  </>
+                ) : null}
+                . Check that the GitHub token has the repo and workflow scopes, then retry.
+              </p>
+            ) : null}
             {repo.can_write === null ? (
               <p className="text-sm text-muted-foreground">
                 Write access: unknown. GitHub does not report a fine-grained token&apos;s repository
@@ -126,6 +141,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
           <div className="flex flex-wrap items-center gap-2">
             <RunScanButton repo={repo} />
             {activeScan ? <CancelScanButton scan={activeScan} /> : null}
+            <CiInstallButton repo={repo} />
             <Button
               type="button"
               variant="outline"

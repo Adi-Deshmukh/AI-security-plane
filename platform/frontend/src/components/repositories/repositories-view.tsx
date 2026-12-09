@@ -49,6 +49,7 @@ import { DiscoverRepositoriesPanel } from "./discover-repositories-panel";
 import { GitHubConnectionCard } from "./github-connection-card";
 import { RunScanButton } from "./run-scan-button";
 import {
+  CiStatusBadge,
   ConnectionStatusBadge,
   PermissionBadges,
   ScanStatusBadge,
@@ -157,6 +158,7 @@ function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
               status={repo.last_scan_status}
               aiDegraded={isAiDegraded(repo.last_scan_ai_status)}
             />
+            <CiStatusBadge status={repo.ci_status} />
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs leading-4 text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-mono text-foreground">

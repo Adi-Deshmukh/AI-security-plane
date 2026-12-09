@@ -2,7 +2,11 @@ import { Lock, LockOpen } from "lucide-react";
 
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
-import type { ConnectionStatusName, ScanStatusName } from "@/lib/api/repositories";
+import type {
+  CiStatusName,
+  ConnectionStatusName,
+  ScanStatusName,
+} from "@/lib/api/repositories";
 
 export function ConnectionStatusBadge({ status }: { status: ConnectionStatusName }) {
   switch (status) {
@@ -54,6 +58,18 @@ export function ScanStatusBadge({
       return <StatusBadge tone="neutral">Cancelled</StatusBadge>;
     default:
       return <StatusBadge tone="neutral">{status}</StatusBadge>;
+  }
+}
+
+/** GitHub Actions push-scan trigger state (quick 261210-1uq). */
+export function CiStatusBadge({ status }: { status: CiStatusName }) {
+  switch (status) {
+    case "installed":
+      return <StatusBadge tone="ok">Push scans: on</StatusBadge>;
+    case "failed":
+      return <StatusBadge tone="error">Push scans: failed</StatusBadge>;
+    case "not_installed":
+      return <StatusBadge tone="neutral">Push scans: not set up</StatusBadge>;
   }
 }
 
