@@ -237,9 +237,12 @@ def test_heartbeat_extends_and_is_fenced(
         requested_by=claimed.requested_by,
         hard_deadline_utc=datetime.now(UTC) + timedelta(hours=1),
     )
-    assert RemediationQueue(committed_session_factory, worker_settings, "worker-2").heartbeat(
-        same_id_stale
-    ) is False
+    assert (
+        RemediationQueue(committed_session_factory, worker_settings, "worker-2").heartbeat(
+            same_id_stale
+        )
+        is False
+    )
     assert q2.heartbeat(claimed2) is True
 
 
@@ -267,9 +270,12 @@ def test_recover_expired_requeues_then_fails_worker_lost(
     assert live is not None
     assert live.remediation_id == live_rid
 
-    assert RemediationQueue(
-        committed_session_factory, worker_settings, "recoverer", clock=_fixed(t1)
-    ).recover_expired() == 1
+    assert (
+        RemediationQueue(
+            committed_session_factory, worker_settings, "recoverer", clock=_fixed(t1)
+        ).recover_expired()
+        == 1
+    )
     row = _get(committed_session_factory, rid)
     assert row.status == "queued"
     assert row.attempts == 1
@@ -289,9 +295,12 @@ def test_recover_expired_requeues_then_fails_worker_lost(
 
     t2 = t1 + timedelta(seconds=lease + 1)
     # Both rows are now expired at t2; the live one has attempts 1 < 2 and is requeued.
-    assert RemediationQueue(
-        committed_session_factory, worker_settings, "recoverer", clock=_fixed(t2)
-    ).recover_expired() == 2
+    assert (
+        RemediationQueue(
+            committed_session_factory, worker_settings, "recoverer", clock=_fixed(t2)
+        ).recover_expired()
+        == 2
+    )
     row = _get(committed_session_factory, rid)
     assert row.status == "failed"
     assert row.reason_code == "worker_lost"
@@ -300,9 +309,12 @@ def test_recover_expired_requeues_then_fails_worker_lost(
     assert row.lease_expires_at is None
     assert _get(committed_session_factory, live_rid).status == "queued"
 
-    assert RemediationQueue(
-        committed_session_factory, worker_settings, "recoverer", clock=_fixed(t2)
-    ).recover_expired() == 0
+    assert (
+        RemediationQueue(
+            committed_session_factory, worker_settings, "recoverer", clock=_fixed(t2)
+        ).recover_expired()
+        == 0
+    )
 
 
 def test_release_refunds_attempt_only_when_owned(
