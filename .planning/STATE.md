@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-12-09T10:41:38.893Z"
+stopped_at: Completed 04-04-PLAN.md
+last_updated: "2026-12-09T11:03:25.566Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 33
-  completed_plans: 26
+  completed_plans: 27
   percent: 50
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 4 (AI Remediation) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
 Last activity: 2026-12-09
 
-Progress: [████████░░] 79%
+Progress: [████████░░] 82%
 
 ## Performance Metrics
 
@@ -64,6 +64,7 @@ Progress: [████████░░] 79%
 | Phase 04 P01 | 15min | 2 tasks | 14 files |
 | Phase 04 P02 | 20 min | 2 tasks | 6 files |
 | Phase 04 P03 | 35m | 2 tasks | 7 files |
+| Phase 04 P04 | 30m | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -118,6 +119,7 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-02: build_window masks the whole file before slicing; WindowError codes finding_line_out_of_range / finding_span_too_large map to apply_mismatch / size_limit in the worker
 - [Phase 04]: 04-02: parse_proposal is strict (extra=forbid, strict types); every malformed reply maps to schema_invalid with no model text and no retry
 - [Phase 04]: 04-03: static re-scan threshold = remediation_new_finding_fail_severity (default low); engine error/abort -> failed, never passed; ending-only diff -> DiffEmpty (no_op)
+- [Phase 04]: 04-04: API AI-configured check is presence-only (no decryption); lock order finding -> remediation for request/regenerate and accept/dismiss; supersede+insert in one savepoint
 
 ### Pending Todos
 
@@ -146,6 +148,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-09T10:41:26.884Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-12-09T11:03:25.558Z
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None
