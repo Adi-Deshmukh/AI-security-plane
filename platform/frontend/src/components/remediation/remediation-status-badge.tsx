@@ -12,6 +12,10 @@ const STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
   superseded: { label: "Superseded", tone: "neutral" },
 };
 
+export function remediationStatusLabel(status: string): string {
+  return (STATUS_META[status] ?? { label: status }).label;
+}
+
 export function RemediationStatusBadge({ status }: { status: string }) {
   const meta = STATUS_META[status] ?? { label: status, tone: "neutral" as const };
   return <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>;

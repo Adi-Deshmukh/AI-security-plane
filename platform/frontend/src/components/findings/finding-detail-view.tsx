@@ -15,6 +15,8 @@ import { repositoryErrorMessage } from "@/lib/api/repositories";
 import { formatRelative, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
+import { RemediationCard } from "@/components/remediation/remediation-card";
+
 import { DetailField } from "./detail-field";
 import { IgnoreFindingDialog } from "./ignore-finding-dialog";
 import { FindingStatusBadge, findingStatusLabel, SeverityBadge } from "./severity";
@@ -244,6 +246,8 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
           </Card>
         </div>
       </div>
+
+      <RemediationCard finding={finding} />
 
       <Card>
         <CardHeader>

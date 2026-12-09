@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sampleFindingDetail } from "@/components/findings/test-api";
+import type { RemediationOut } from "@/lib/api/remediations";
 import { renderWithClient } from "@/test-utils";
 
 import { RemediationCard } from "./remediation-card";
@@ -29,7 +30,7 @@ function finding(overrides: Parameters<typeof sampleFindingDetail>[0] = {}) {
   return sampleFindingDetail({ id: REMEDIATION_FINDING_ID, ...overrides });
 }
 
-function list(status: Parameters<typeof sampleRemediation>[0]["status"], overrides = {}) {
+function list(status: RemediationOut["status"], overrides: Partial<RemediationOut> = {}) {
   return sampleRemediationList({
     current: sampleRemediation({ status, ...overrides }),
   });
@@ -198,7 +199,9 @@ describe("RemediationCard", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Accept fix" }));
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Fix accepted."));
-    expect(await screen.findByText("Pull request creation is not available yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Pull request creation is not available yet\./),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Regenerate fix" })).toBeNull();
   });
 
@@ -236,7 +239,9 @@ describe("RemediationCard", () => {
     });
     const { container } = renderCard();
 
-    expect(await screen.findByText("Rejected by patch checks")).toBeInTheDocument();
+    expect((await screen.findAllByText("Rejected by patch checks")).length).toBeGreaterThanOrEqual(
+      1,
+    );
     expect(screen.getByText("Reason code: PATH_DENIED")).toBeInTheDocument();
     expect(
       screen.getByText(/Regenerating won't help for this file\.$/),
@@ -265,7 +270,7 @@ describe("RemediationCard", () => {
       ],
     });
     renderCard();
-    expect(await screen.findByText("Generation failed")).toBeInTheDocument();
+    expect((await screen.findAllByText("Generation failed")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Reason code: PROVIDER_TIMEOUT")).toBeInTheDocument();
     expect(screen.getByText("No sandbox or runtime validation was performed.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Regenerate fix" })).toBeInTheDocument();
