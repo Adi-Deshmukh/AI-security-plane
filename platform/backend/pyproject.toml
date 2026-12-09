@@ -16,6 +16,7 @@ dependencies = [
     "cryptography>=51,<52",
     "structlog>=26.1,<27",
     "httpx>=0.29,<0.30",
+    "pynacl>=1.5,<2",
 ]
 
 [project.scripts]

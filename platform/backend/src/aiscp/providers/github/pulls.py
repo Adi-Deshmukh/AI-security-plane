@@ -176,22 +176,28 @@ class GitHubPullClient(GitHubClient):
         path: str,
         branch: str,
         content: bytes,
-        blob_sha: str,
+        blob_sha: str | None,
         message: str,
     ) -> str:
-        """Commit ``content`` to ``path`` on ``branch``; returns the new commit sha."""
+        """Commit ``content`` to ``path`` on ``branch``; returns the new commit sha.
+
+        ``blob_sha`` is the expected current blob (update); ``None`` creates a new file and
+        GitHub refuses (422) if one already exists.
+        """
+        body: dict[str, str] = {
+            "message": message,
+            "content": base64.b64encode(content).decode("ascii"),
+            "branch": branch,
+        }
+        if blob_sha is not None:
+            body["sha"] = blob_sha
         with self._client() as client:
             response = self._request(
                 client,
                 "PUT",
                 f"{_repo(owner, name)}/contents/{quote(path, safe='/')}",
                 token,
-                json={
-                    "message": message,
-                    "content": base64.b64encode(content).decode("ascii"),
-                    "sha": blob_sha,
-                    "branch": branch,
-                },
+                json=body,
             )
         if response.status_code in (409, 422):
             raise ProviderConflictError("The file changed on the branch; the commit was refused.")

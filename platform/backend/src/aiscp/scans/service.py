@@ -72,6 +72,7 @@ class ScanService:
         mode: ScanMode,
         before_sha: str | None,
         after_sha: str | None,
+        system_actor: bool = False,
     ) -> Scan:
         return Scan(
             id=uuid.uuid7(),
@@ -82,7 +83,7 @@ class ScanService:
             requested_before_sha=before_sha,
             requested_after_sha=after_sha,
             max_attempts=self._settings.scan_max_attempts,
-            triggered_by=scope.user_id,
+            triggered_by=None if system_actor else scope.user_id,
         )
 
     def trigger(
@@ -94,8 +95,13 @@ class ScanService:
         before_sha: str | None = None,
         after_sha: str | None = None,
         request_id: str | None = None,
+        system_actor: bool = False,
     ) -> TriggerResult:
-        """Create a pending scan or return the existing active scan for ``repository_id``."""
+        """Create a pending scan or return the existing active scan for ``repository_id``.
+
+        ``system_actor``: triggered by the platform (the CI push trigger), not by a person; the
+        scan and its audit event then record no user (``scope.user_id`` is ignored).
+        """
         repo = self._repos.get(scope.organization_id, repository_id, for_update=True)
         if repo is None:
             raise NotFoundError("Repository not found.")
@@ -112,6 +118,7 @@ class ScanService:
             mode=mode,
             before_sha=before_sha,
             after_sha=after_sha,
+            system_actor=system_actor,
         )
         try:
             with self._session.begin_nested():
@@ -127,6 +134,7 @@ class ScanService:
                 mode=mode,
                 before_sha=before_sha,
                 after_sha=after_sha,
+                system_actor=system_actor,
             )
             try:
                 with self._session.begin_nested():
@@ -137,12 +145,15 @@ class ScanService:
             _ = exc
 
         repo.last_scan_status = ScanStatus.PENDING.value
+        metadata = {"scan_id": str(scan.id), "mode": mode.value}
+        if system_actor:
+            metadata["source"] = "ci_push"
         self._audit.record(
-            organization_id=scope,
+            organization_id=scope.organization_id if system_actor else scope,
             action=AuditAction.SCAN_TRIGGERED,
             target_type="scan",
             target_id=str(scan.id),
-            metadata={"scan_id": str(scan.id), "mode": mode.value},
+            metadata=metadata,
             request_id=request_id,
         )
         self._session.flush()
