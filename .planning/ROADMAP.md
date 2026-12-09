@@ -13,7 +13,7 @@ The MVP moves in dependency order from a secure foundation to the full detection
 - [ ] **Phase 1: Application Foundation** - Backend skeleton, config, logging, errors, health, single-user auth, encrypted settings and the Next.js shell, with the frontend and backend wired together
 - [ ] **Phase 2: GitHub Repositories & Pipeline Core** - Register GitHub repositories with the PAT and run long work in workers under a persistent, deterministic pipeline state machine with live logs
 - [ ] **Phase 3: Scanning & Findings Dashboard** - Full and incremental scans with honest outcomes and stable fingerprints, plus a filterable findings dashboard with lifecycle
-- [ ] **Phase 4: AI Remediation** - Schema-checked AI fix proposals as untrusted patches, guarded deterministically, statically re-scanned and reviewed by the operator (Docker sandbox deferred to v2)
+- [x] **Phase 4: AI Remediation** - Schema-checked AI fix proposals as untrusted patches, guarded deterministically, statically re-scanned and reviewed by the operator (Docker sandbox deferred to v2) (completed 2026-12-09)
 - [ ] **Phase 5: Remediation Pull Requests** - An operator-approved remediation becomes an idempotent draft PR carrying the static re-scan evidence and a "not sandbox-validated" disclosure
 - [ ] **Phase 6: CI Scan Automation** - After the initial scan, an opt-in GitHub Actions workflow scans every push/PR diff in the runner; the platform imports the results
 
@@ -107,7 +107,7 @@ Plans:
 - [x] 04-07-PLAN.md — Frontend data layer + leaf components: hooks/polling, reason copy, status badge, unified diff, checks list, notice (W3)
 - [x] 04-08-PLAN.md — AI Fix Proposal card on finding detail: states, actions, dialogs, history (W4)
 - [x] 04-09-PLAN.md — Guarded test-only fake remediation LLM + Playwright propose/review/accept journey (W5)
-- [ ] 04-10-PLAN.md — ADR 0008 + operator visual sign-off (W6, checkpoint)
+- [x] 04-10-PLAN.md — ADR 0008 + operator visual sign-off (W6, checkpoint)
 **UI hint**: yes
 
 ### Phase 5: Remediation Pull Requests
@@ -146,6 +146,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Application Foundation | 10/10 | Complete | 2026-12-08 |
 | 2. GitHub Repositories & Pipeline Core | 2/TBD | In progress (Repositories complete; Pipelines pending) | - |
 | 3. Scanning & Findings Dashboard | 10/11 | Verifying (`03-11` Task 3 operator real-GitHub check pending) | - |
-| 4. AI Remediation | 9/10 | In Progress|  |
+| 4. AI Remediation | 10/10 | Complete   | 2026-12-09 |
 | 5. Remediation Pull Requests | 0/TBD | Not started | - |
 | 6. CI Scan Automation | 0/TBD | Not started | - |
