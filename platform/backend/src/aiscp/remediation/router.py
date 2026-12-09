@@ -171,3 +171,22 @@ def refresh_pull_request(
         scope, remediation_id, request_id=request_id
     )
     return PullRequestOut.from_model(row)
+
+
+@router.post("/remediations/{remediation_id}/pull-request/close", response_model=PullRequestOut)
+def close_pull_request(
+    remediation_id: uuid.UUID,
+    db: DbSession,
+    settings: AppSettings,
+    scope: CurrentScope,
+    client: PullClient,
+    request_id: RequestId,
+) -> PullRequestOut:
+    """Operator's "do not merge" decision: close the PR and delete its branch.
+
+    The platform never reopens it. A PR found already merged on GitHub is recorded as merged.
+    """
+    row = PullRequestService(db, settings, client).close(
+        scope, remediation_id, request_id=request_id
+    )
+    return PullRequestOut.from_model(row)

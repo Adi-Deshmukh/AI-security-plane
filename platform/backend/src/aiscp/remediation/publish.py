@@ -482,6 +482,49 @@ class PullRequestService:
             ),
         )
 
+    # -- close (quick 261210-0z1) ------------------------------------------------------------------
+
+    def close(
+        self, scope: Scope, remediation_id: uuid.UUID, *, request_id: str | None
+    ) -> RemediationPullRequest:
+        """Close the PR without merging and delete its branch; idempotent.
+
+        The fix stays accepted and its finding stays open. Auto-publish never republishes a
+        fix that has a PR row, so the operator's decision is final unless they republish it.
+        A PR already merged on GitHub is synced and returned as merged instead.
+        """
+        self._remediation(scope, remediation_id)  # row lock + tenant check
+        row = self.get(scope, remediation_id)
+        if row.status == PullRequestState.CLOSED.value:
+            return row
+        if row.status == PullRequestState.MERGED.value:
+            raise ConflictError("This pull request is already merged.")
+        repo = self._repository(scope, row.repository_id)
+        token = self._token(scope)
+        try:
+            pull = self._client.get_pull(token, repo.owner, repo.name, row.pr_number)
+            if pull.merged:
+                self._sync(scope, token, repo, row, pull, request_id)
+                self._session.flush()
+                return row
+            if pull.state == "open":
+                self._client.close_pull(token, repo.owner, repo.name, row.pr_number)
+            if not row.branch_deleted:
+                self._delete_branch(token, repo, row)
+        except ProviderError as exc:
+            raise _provider_error(exc) from None
+        row.status = PullRequestState.CLOSED.value
+        self._record(
+            scope,
+            AuditAction.REMEDIATION_PR_CLOSED,
+            row,
+            request_id,
+            extra={"closed_by": "operator"},
+        )
+        self._session.flush()
+        _log.info("remediation_pr_closed", remediation_id=str(remediation_id), pr=row.pr_number)
+        return row
+
     # -- refresh --------------------------------------------------------------------------------
 
     def refresh(
