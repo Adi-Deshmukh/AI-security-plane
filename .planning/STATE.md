@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Phase 3 Plans 03-01..03-11 Tasks 1-2 complete; awaiting 03-11 Task 3 operator verification against real GitHub
-last_updated: "2026-12-08T18:06:00.000Z"
+stopped_at: "Phase 3 Plans 03-01..03-11 Tasks 1-2 implemented and automated gates passed (migration head 0004_scans_findings). Blocking checkpoint: 03-11 Task 3 operator verification against a real GitHub repository before closing Phase 3."
+last_updated: "2026-12-09T09:10:20.926Z"
 last_activity: 2026-12-08
 progress:
-  total_phases: 5
-  completed_phases: 0
-  total_plans: 11
-  completed_plans: 10
-  percent: 91
+  total_phases: 6
+  completed_phases: 3
+  total_plans: 23
+  completed_plans: 23
+  percent: 50
 ---
 
 # Project State
@@ -63,6 +63,12 @@ Progress: [█████████░] 91%
 | Phase 01 P10 | ~75min | 3 of 3 tasks (operator walkthrough approved) | 29 files |
 
 ## Accumulated Context
+
+### Roadmap Evolution
+
+- Phase 4 edited: renamed AI Remediation; VAL-01/VAL-02 Docker sandbox deferred to v2 (V2-08); success criteria 4-5 now static re-scan + no-sandbox disclosure
+- Phase 5 edited: PR-01/PR-02 amended: accepted + re-scan-not-FAILED remediations publish as draft PRs with not-sandbox-validated disclosure
+- Phase 6 added: CI Scan Automation (CI-01..04): opt-in workflow via PR, diff scan in runner, platform imports artifacts by polling Actions API
 
 ### Decisions
 

@@ -13,8 +13,9 @@ The MVP moves in dependency order from a secure foundation to the full detection
 - [ ] **Phase 1: Application Foundation** - Backend skeleton, config, logging, errors, health, single-user auth, encrypted settings and the Next.js shell, with the frontend and backend wired together
 - [ ] **Phase 2: GitHub Repositories & Pipeline Core** - Register GitHub repositories with the PAT and run long work in workers under a persistent, deterministic pipeline state machine with live logs
 - [ ] **Phase 3: Scanning & Findings Dashboard** - Full and incremental scans with honest outcomes and stable fingerprints, plus a filterable findings dashboard with lifecycle
-- [ ] **Phase 4: AI Remediation & Docker Validation** - Schema-checked AI fix proposals as untrusted patches, reviewed by the operator and validated in a locked-down disposable container
-- [ ] **Phase 5: Remediation Pull Requests** - An operator-approved, validated remediation becomes an idempotent draft PR carrying the validation evidence
+- [ ] **Phase 4: AI Remediation** - Schema-checked AI fix proposals as untrusted patches, guarded deterministically, statically re-scanned and reviewed by the operator (Docker sandbox deferred to v2)
+- [ ] **Phase 5: Remediation Pull Requests** - An operator-approved remediation becomes an idempotent draft PR carrying the static re-scan evidence and a "not sandbox-validated" disclosure
+- [ ] **Phase 6: CI Scan Automation** - After the initial scan, an opt-in GitHub Actions workflow scans every push/PR diff in the runner; the platform imports the results
 
 ## Phase Details
 
@@ -83,18 +84,18 @@ Plans:
 - [ ] 03-11-PLAN.md — E2E with fixture repo + worker, Playwright flow, ADR 0006, README; operator check on real GitHub (W5, automated Tasks 1-2 passed; awaiting Task 3 operator verify)
 **UI hint**: yes
 
-### Phase 4: AI Remediation & Docker Validation
-**Goal**: The operator can get an AI-proposed fix for a finding and see honest, independently produced validation evidence before deciding whether to trust it
+### Phase 4: AI Remediation
+**Goal**: The operator can get an AI-proposed fix for a finding, see it pass deterministic patch guards and a static re-scan, and accept, reject or regenerate it
 **Mode:** mvp
 **Depends on**: Phase 3
-**Requirements**: AI-01, AI-02, AI-03, AI-04, VAL-01, VAL-02, VAL-03
+**Requirements**: AI-01, AI-02, AI-03, AI-04, VAL-03 (VAL-01/VAL-02 Docker sandbox deferred to v2 as V2-08 — operator decision 2026-12-09)
 **Success Criteria** (what must be TRUE):
   1. The operator can request an AI fix for a finding and receive a diff with an explanation. Only minimal, redacted repository content is sent to the model, and the resulting patch artifact records its source SHA, model, prompt version and digest.
   2. Malformed model output, and any patch that escapes the repository, touches denied paths, exceeds size limits or fails to apply cleanly, is rejected with a visible reason rather than shown as a usable fix.
   3. The operator can review the diff and explanation and accept, reject or regenerate the proposal.
-  4. An accepted patch is validated in a disposable container with no network, a non-root user, CPU, memory and time limits, and no PAT, AI key or encryption key. A test proves that the container cannot reach the network or read those credentials.
-  5. The validation view lists each check, including a re-run of the originating scanner rule, as PASSED, FAILED, NOT_APPLICABLE, SKIPPED or INFRA_ERROR. The overall result is PASSED only if at least one meaningful check actually ran and passed.
-**Plans**: 2 repository-management plans complete (`02-01`, `02-02`); pipeline plans (`PIPE-01..04`) pending
+  4. The originating deterministic rule is re-run on the patched file content, with no repository code executed, and the result is shown as PASSED, FAILED or NOT_APPLICABLE. LLM-originated findings get NOT_APPLICABLE for the deterministic re-run, and any LLM re-check is labelled advisory only.
+  5. The UI and the stored artifact state explicitly that no sandbox or runtime validation was performed. Nothing is labelled "validated" or "tested".
+**Plans**: TBD
 **UI hint**: yes
 
 ### Phase 5: Remediation Pull Requests
@@ -103,21 +104,35 @@ Plans:
 **Depends on**: Phase 4
 **Requirements**: PR-01, PR-02, PR-03
 **Success Criteria** (what must be TRUE):
-  1. The operator must explicitly approve before a PR is opened. Remediations that are not validated, or whose validation did not pass, cannot be published.
-  2. On approval, the platform creates a remediation branch from a fresh base and opens a draft PR whose body contains the validation evidence. It never force-pushes, and retrying a failed or interrupted publish never creates a duplicate branch or PR.
+  1. The operator must explicitly approve before a PR is opened. Only accepted remediations whose static re-scan did not FAIL can be published.
+  2. On approval, the platform creates a remediation branch from a fresh base and opens a draft PR whose body contains the static re-scan evidence and a clear "not sandbox-validated" disclosure. It never force-pushes, and retrying a failed or interrupted publish never creates a duplicate branch or PR.
   3. The operator can see the PR link and its current status in the dashboard. Merging is possible only on GitHub, by a human.
-**Plans**: 2 repository-management plans complete (`02-01`, `02-02`); pipeline plans (`PIPE-01..04`) pending
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 6: CI Scan Automation
+**Goal**: After a repository's initial full scan, the operator can turn on automation that scans every push and pull-request diff in GitHub Actions, and see those results in the dashboard
+**Mode:** mvp
+**Depends on**: Phase 3 (built after Phase 5 by operator choice)
+**Requirements**: CI-01, CI-02, CI-03, CI-04
+**Success Criteria** (what must be TRUE):
+  1. An "Automate" action appears only after a completed full scan. It opens a PR, never a direct push, that adds the workflow and a vendored deterministic diff scanner. The workflow uses `pull_request` (never `pull_request_target`), least-privilege permissions, SHA-pinned actions and no secrets.
+  2. On push and PR the runner scans only the diff with the deterministic rules, posts or updates a single PR comment, and uploads a JSON result artifact. Secret values are masked in every output.
+  3. The platform polls the Actions API and imports each completed run's artifact as an incremental scan for that head SHA. Imports are idempotent per run ID, and the artifact is treated as untrusted (schema-validated, size-capped).
+  4. The operator sees the automation state (setup PR open / active / disabled) and CI scan results, and can disable automation.
+**Plans**: TBD
 **UI hint**: yes
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Application Foundation | 10/10 | Complete | 2026-12-08 |
 | 2. GitHub Repositories & Pipeline Core | 2/TBD | In progress (Repositories complete; Pipelines pending) | - |
 | 3. Scanning & Findings Dashboard | 10/11 | Verifying (`03-11` Task 3 operator real-GitHub check pending) | - |
-| 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |
+| 4. AI Remediation | 0/TBD | Not started | - |
 | 5. Remediation Pull Requests | 0/TBD | Not started | - |
+| 6. CI Scan Automation | 0/TBD | Not started | - |

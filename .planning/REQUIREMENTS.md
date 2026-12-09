@@ -79,17 +79,24 @@
 - [ ] **AI-03**: Patches that escape the repository, touch denied paths, exceed size limits or don't apply cleanly are rejected
 - [ ] **AI-04**: Operator can review the diff and explanation and accept, reject or regenerate
 
-### Docker Validation
+### Patch Checks
 
-- [ ] **VAL-01**: Accepted patches are validated in a disposable Docker container with no network, non-root user, resource and time limits, and no credentials
-- [ ] **VAL-02**: Each check reports PASSED, FAILED, NOT_APPLICABLE, SKIPPED or INFRA_ERROR; overall PASSED requires at least one meaningful check to have run
-- [ ] **VAL-03**: Validation includes re-running the originating scanner rule on the patched code
+> 2026-12-09 operator decision: the Docker sandbox (former VAL-01, VAL-02) is deferred to v2 as V2-08. MVP remediations are statically re-scanned only and are never described as "validated" or "tested".
+
+- [ ] **VAL-03**: The originating deterministic rule is re-run on the patched file content (no repository code executed); result is PASSED, FAILED or NOT_APPLICABLE (LLM-originated findings: NOT_APPLICABLE; any LLM re-check is advisory only)
 
 ### Pull Requests
 
-- [ ] **PR-01**: Operator explicitly approves opening a PR for a validated remediation
-- [ ] **PR-02**: Platform creates a remediation branch from a fresh base and opens a draft PR containing the validation evidence; never force-pushes; retries never create duplicate PRs
+- [ ] **PR-01**: Operator explicitly approves opening a PR for an accepted remediation whose static re-scan did not FAIL
+- [ ] **PR-02**: Platform creates a remediation branch from a fresh base and opens a draft PR containing the static re-scan evidence and a "not sandbox-validated" disclosure; never force-pushes; retries never create duplicate PRs
 - [ ] **PR-03**: Operator can see the PR link and status; merging remains a manual action on GitHub
+
+### CI Scan Automation
+
+- [ ] **CI-01**: After a completed full scan, the operator can enable automation; the platform opens a PR (never a direct push) adding a GitHub Actions workflow and a vendored deterministic diff scanner. The workflow uses `pull_request` (never `pull_request_target`), least-privilege permissions, SHA-pinned actions and no secrets
+- [ ] **CI-02**: On push and PR the runner scans only the diff with the deterministic rules, posts or updates one PR comment and uploads a JSON result artifact; secret values are masked in every output
+- [ ] **CI-03**: The platform polls the Actions API and imports each completed run's artifact as an incremental scan for that head SHA; imports are idempotent per run ID; the artifact is untrusted (schema-validated, size-capped)
+- [ ] **CI-04**: The operator sees the automation state (setup PR open / active / disabled) and CI scan results, and can disable automation
 
 ## v2 Requirements
 
@@ -100,6 +107,7 @@
 - **V2-05**: Controlled merge from the dashboard with fresh-SHA revalidation
 - **V2-06**: AI false-positive advisory (never auto-suppresses)
 - **V2-07**: Token/cost accounting per remediation attempt
+- **V2-08**: Docker sandbox validation of patches (no network, non-root, resource/time limits, no credentials; checks report PASSED/FAILED/NOT_APPLICABLE/SKIPPED/INFRA_ERROR; overall PASSED requires a meaningful check) — former VAL-01/VAL-02, deferred 2026-12-09
 
 ## Out of Scope
 
@@ -165,18 +173,22 @@
 | AI-02 | Phase 4 | Pending |
 | AI-03 | Phase 4 | Pending |
 | AI-04 | Phase 4 | Pending |
-| VAL-01 | Phase 4 | Pending |
-| VAL-02 | Phase 4 | Pending |
+| VAL-01 | v2 (V2-08) | Deferred 2026-12-09 |
+| VAL-02 | v2 (V2-08) | Deferred 2026-12-09 |
 | VAL-03 | Phase 4 | Pending |
 | PR-01 | Phase 5 | Pending |
 | PR-02 | Phase 5 | Pending |
 | PR-03 | Phase 5 | Pending |
+| CI-01 | Phase 6 | Pending |
+| CI-02 | Phase 6 | Pending |
+| CI-03 | Phase 6 | Pending |
+| CI-04 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 53 total
-- Mapped to phases: 53
+- v1 requirements: 55 total (53 original − 2 deferred to v2 + 4 CI)
+- Mapped to phases: 55
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-08*
-*Last updated: 2026-12-08 after roadmap creation*
+*Last updated: 2026-12-09 — Docker sandbox deferred (V2-08), Phase 6 CI-01..04 added*
