@@ -119,6 +119,7 @@ class ScanLifecycle:
 
         scan.mode = outcome.effective_mode.value
         scan.commit_sha = outcome.commit_sha
+        scan.commit_subject = outcome.commit_subject
         scan.before_sha = outcome.before_sha
         scan.fallback_reason = outcome.fallback_reason
         scan.engine_version = outcome.engine_version

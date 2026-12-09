@@ -11,6 +11,7 @@ import pytest
 from aiscp.gitsource.acquire import (
     LocalRepository,
     resolve_branch_head,
+    sanitize_commit_subject,
     validate_branch_name,
 )
 from aiscp.gitsource.runner import GitCommandError, GitRunner
@@ -238,3 +239,29 @@ def test_has_commit_is_ancestor_and_incremental_filter_fallback(tmp_path: Path) 
         repo2.fetch_for_incremental("main", timeout=15.0)
         assert repo2.partial_clone is False
         assert repo2.has_commit(nf_shas[1]) is True
+
+
+def test_commit_subject_reads_subject_and_returns_none_for_unknown_sha(tmp_path: Path) -> None:
+    bare, shas = make_repo(tmp_path, [{"a.py": "1\n"}, {"a.py": "2\n"}], name="subject.git")
+    source = CloneSource.local_fixture(bare)
+    with Workspace.create(tmp_path / "ws") as ws:
+        runner = GitRunner(hooks_dir=ws.hooks_dir, home_dir=ws.home_dir)
+        repo = LocalRepository.init(runner, source, ws.repo_dir)
+        repo.fetch_for_incremental("main", timeout=15.0)
+        assert repo.commit_subject(shas[1]) == "commit 2"
+        assert repo.commit_subject("a" * 40) is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("fix: escape input\n\nlong body", "fix: escape input"),
+        ("  spaced\tout  subject \n", "spaced out subject"),
+        ("bell\x07 and \x1b[31mred\u202e", "bell and [31mred"),
+        ("\n", None),
+        ("", None),
+        ("x" * 300, "x" * 199 + "…"),
+    ],
+)
+def test_sanitize_commit_subject(raw: str, expected: str | None) -> None:
+    assert sanitize_commit_subject(raw) == expected

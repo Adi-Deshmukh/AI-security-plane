@@ -143,6 +143,18 @@ class ScanPipeline:
         if size_bytes > limit_bytes:
             raise PipelineFailure(ScanFailureCode.REPO_TOO_LARGE)
 
+    def _commit_subject(
+        self, local: LocalRepository, target_sha: str, deadline: Deadline
+    ) -> str | None:
+        """Label only: a git failure here leaves the subject empty and never fails the scan."""
+        try:
+            return local.commit_subject(
+                target_sha, timeout=min(10.0, self._remaining_timeout(deadline))
+            )
+        except GitCommandError as exc:
+            _log.info("scan.pipeline.commit_subject_unavailable", error_class=type(exc).__name__)
+            return None
+
     def execute(
         self,
         inputs: ScanInputs,
@@ -227,6 +239,7 @@ class ScanPipeline:
             )
 
             self._check_repo_size(local, deadline)
+            commit_subject = self._commit_subject(local, target_sha, deadline)
 
             if effective_mode == ScanMode.INCREMENTAL and before_sha == target_sha:
                 if isinstance(ai, AiProviderRuntime):
@@ -263,6 +276,7 @@ class ScanPipeline:
                     files_skipped=0,
                     engine_version=ENGINE_VERSION,
                     ruleset_hash=full_rules_hash,
+                    commit_subject=commit_subject,
                     config_snapshot=config_snapshot,
                     ai=idle_ai,
                 )
@@ -458,6 +472,7 @@ class ScanPipeline:
                 files_skipped=files_skipped,
                 engine_version=ENGINE_VERSION,
                 ruleset_hash=full_rules_hash,
+                commit_subject=commit_subject,
                 config_snapshot=config_snapshot,
                 ai=ai_summary,
                 hint_fingerprints=ai_result.hint_fingerprints,

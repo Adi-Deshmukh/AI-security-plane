@@ -341,3 +341,59 @@ def test_human_ignore_and_unignore_lifecycle(
         )
     )
     assert len(audits) == 2
+
+
+def test_findings_carry_origin_scan_mode_and_commit(
+    logged_in_client: TestClient, db_session: Session, default_org_id: uuid.UUID
+) -> None:
+    """Quick 261210-3ng: the UI labels findings first seen in an incremental (push) scan."""
+    repo = _seed_repo(db_session, default_org_id, 940, html_url=None)
+    t0 = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
+    lc = ScanLifecycle(db_session, clock=lambda: t0)
+    scan = Scan(
+        id=uuid.uuid7(),
+        organization_id=repo.organization_id,
+        repository_id=repo.id,
+        requested_mode="incremental",
+        status=ScanState.PENDING.value,
+        max_attempts=3,
+    )
+    db_session.add(scan)
+    db_session.flush()
+    lc.transition(scan, ScanState.RUNNING, at=t0)
+    item = _nf("e", rule_id="INJ-EVAL-PY", severity="high", path="app.py")
+    lc.complete(
+        scan,
+        ScanOutcome(
+            effective_mode=ScanMode.INCREMENTAL,
+            commit_sha=SHA_1,
+            before_sha="b" * 40,
+            fallback_reason=None,
+            tree_paths=None,
+            scanned_paths=frozenset({"app.py"}),
+            deleted_paths=frozenset(),
+            active_rule_ids=frozenset({"INJ-EVAL-PY"}),
+            findings=(item,),
+            file_errors=(),
+            files_skipped=0,
+            engine_version="1.0.0",
+            ruleset_hash="h" * 64,
+            config_snapshot={},
+            commit_subject="feat: add <b>eval</b> endpoint",
+        ),
+        at=t0 + timedelta(seconds=1),
+    )
+    db_session.commit()
+
+    listed = logged_in_client.get(f"/api/v1/findings?repository_id={repo.id}").json()["items"]
+    assert len(listed) == 1
+    origin = {
+        "scan_mode": "incremental",
+        "commit_sha": SHA_1,
+        "commit_subject": "feat: add <b>eval</b> endpoint",
+    }
+    assert listed[0]["origin"] == origin
+    detail = logged_in_client.get(f"/api/v1/findings/{listed[0]['id']}").json()
+    assert detail["origin"] == origin
+    scan_out = logged_in_client.get(f"/api/v1/scans/{scan.id}").json()
+    assert scan_out["commit_subject"] == "feat: add <b>eval</b> endpoint"

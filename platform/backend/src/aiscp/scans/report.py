@@ -123,6 +123,7 @@ def scan_to_out(
         requested_after_sha=scan.requested_after_sha,
         before_sha=scan.before_sha,
         commit_sha=scan.commit_sha,
+        commit_subject=scan.commit_subject,
         fallback_reason=scan.fallback_reason,
         failure_code=scan.failure_code,
         failure_reason=scan.failure_reason,

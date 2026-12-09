@@ -26,10 +26,12 @@ from aiscp.findings.schemas import (
     FindingDetailOut,
     FindingHistoryOut,
     FindingListOut,
+    FindingOriginOut,
     FindingOut,
     FindingSummaryOut,
 )
 from aiscp.repositories.models import Repository
+from aiscp.scans.models import Scan
 
 _LIVE_STATUSES = (FindingStatus.OPEN.value, FindingStatus.REOPENED.value)
 
@@ -46,7 +48,17 @@ class FindingFilters:
     new_in_scan: uuid.UUID | None = None
 
 
-def _to_finding_out(finding: Finding, *, full_name: str) -> FindingOut:
+def _origin(scan: Scan | None) -> FindingOriginOut | None:
+    if scan is None:
+        return None
+    return FindingOriginOut(
+        scan_mode=scan.mode, commit_sha=scan.commit_sha, commit_subject=scan.commit_subject
+    )
+
+
+def _to_finding_out(
+    finding: Finding, *, full_name: str, origin_scan: Scan | None = None
+) -> FindingOut:
     return FindingOut(
         id=finding.id,
         repository_id=finding.repository_id,
@@ -66,6 +78,7 @@ def _to_finding_out(finding: Finding, *, full_name: str) -> FindingOut:
         last_seen_at=finding.last_seen_at,
         first_seen_scan_id=finding.first_seen_scan_id,
         last_seen_scan_id=finding.last_seen_scan_id,
+        origin=_origin(origin_scan),
     )
 
 
@@ -116,8 +129,13 @@ class FindingService:
         severity_order = case(SEVERITY_RANK, value=Finding.severity, else_=0)
         offset = (page - 1) * page_size
         list_stmt = (
-            select(Finding, Repository.full_name)
+            select(Finding, Repository.full_name, Scan)
             .join(Repository, Repository.id == Finding.repository_id)
+            .outerjoin(
+                Scan,
+                (Scan.id == Finding.first_seen_scan_id)
+                & (Scan.organization_id == Finding.organization_id),
+            )
             .where(*clauses)
             .order_by(
                 severity_order.desc(),
@@ -128,7 +146,7 @@ class FindingService:
             .limit(page_size)
         )
         rows = self._session.execute(list_stmt).all()
-        items = [_to_finding_out(row[0], full_name=row[1]) for row in rows]
+        items = [_to_finding_out(row[0], full_name=row[1], origin_scan=row[2]) for row in rows]
         return FindingListOut(items=items, total=total, page=page, page_size=page_size)
 
     def summary(self, scope: Scope) -> FindingSummaryOut:
@@ -172,8 +190,13 @@ class FindingService:
     def get(self, scope: Scope, finding_id: uuid.UUID) -> FindingDetailOut:
         """Return a single tenant-scoped finding with chronological history."""
         stmt = (
-            select(Finding, Repository.full_name, Repository.html_url)
+            select(Finding, Repository.full_name, Repository.html_url, Scan)
             .join(Repository, Repository.id == Finding.repository_id)
+            .outerjoin(
+                Scan,
+                (Scan.id == Finding.first_seen_scan_id)
+                & (Scan.organization_id == Finding.organization_id),
+            )
             .where(
                 Finding.id == finding_id,
                 Finding.organization_id == scope.organization_id,
@@ -207,7 +230,7 @@ class FindingService:
             )
             for h in history_rows
         ]
-        base = _to_finding_out(finding, full_name=full_name)
+        base = _to_finding_out(finding, full_name=full_name, origin_scan=row[3])
         return FindingDetailOut(
             **base.model_dump(),
             description=finding.description,

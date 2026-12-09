@@ -87,6 +87,8 @@ class ScanOut(BaseModel):
     requested_after_sha: str | None
     before_sha: str | None
     commit_sha: str | None
+    # Sanitized subject line of commit_sha; untrusted text, render as plain text only.
+    commit_subject: str | None = None
     fallback_reason: str | None
     failure_code: str | None
     failure_reason: str | None

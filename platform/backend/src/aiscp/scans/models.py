@@ -146,6 +146,10 @@ class Scan(Base):
             name="commit_sha_hex40",
         ),
         CheckConstraint(
+            "commit_subject IS NULL OR char_length(commit_subject) <= 200",
+            name="commit_subject_length",
+        ),
+        CheckConstraint(
             "ai_status IS NULL OR " + sql_in_list("ai_status", [s.value for s in AiStatus]),
             name="ai_status",
         ),
@@ -165,6 +169,8 @@ class Scan(Base):
     requested_after_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
     before_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
     commit_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Untrusted, sanitized commit subject for display only (quick 261210-3ng).
+    commit_subject: Mapped[str | None] = mapped_column(Text, nullable=True)
     fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     failure_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

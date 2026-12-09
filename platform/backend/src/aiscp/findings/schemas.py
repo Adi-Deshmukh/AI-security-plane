@@ -18,6 +18,15 @@ def _clean_reason_text(raw: str, *, min_len: int, max_len: int = 500) -> str:
     return normalized
 
 
+class FindingOriginOut(BaseModel):
+    """Mode and commit of the scan that first detected a finding (quick 261210-3ng)."""
+
+    scan_mode: str | None
+    commit_sha: str | None
+    # Sanitized, untrusted commit subject: render as plain text only.
+    commit_subject: str | None
+
+
 class FindingOut(BaseModel):
     """Summary finding row returned by list queries."""
 
@@ -39,6 +48,8 @@ class FindingOut(BaseModel):
     last_seen_at: datetime
     first_seen_scan_id: uuid.UUID | None
     last_seen_scan_id: uuid.UUID | None
+    # The scan that first detected this finding; null when that scan was deleted.
+    origin: FindingOriginOut | None = None
 
 
 class FindingListOut(BaseModel):

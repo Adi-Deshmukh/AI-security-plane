@@ -52,3 +52,5 @@ class ScanOutcome:
     # aiscp-llm findings. An aiscp-llm finding is FIXED only when its key is no longer present.
     llm_present_line_keys: Mapping[str, frozenset[str]] = field(default_factory=dict)
     scanner_label: str = SCANNER_NAME
+    # Display-safe subject line of ``commit_sha`` (quick 261210-3ng); None when unreadable.
+    commit_subject: str | None = None

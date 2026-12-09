@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,6 +47,25 @@ def validate_sha(sha: str) -> str:
     if not _SHA_RE.fullmatch(sha):
         raise ValueError("Invalid commit SHA: expected 40 lowercase hex characters.")
     return sha
+
+
+COMMIT_SUBJECT_MAX = 200
+
+
+def sanitize_commit_subject(raw: str) -> str | None:
+    """First line only, control/format characters removed, whitespace collapsed, capped."""
+    first = raw.split("\n", 1)[0]
+    cleaned = "".join(
+        " " if ch.isspace() else ch
+        for ch in first
+        if ch.isspace() or unicodedata.category(ch)[0] != "C"
+    )
+    cleaned = " ".join(cleaned.split())
+    if not cleaned:
+        return None
+    if len(cleaned) > COMMIT_SUBJECT_MAX:
+        cleaned = cleaned[: COMMIT_SUBJECT_MAX - 1].rstrip() + "…"
+    return cleaned
 
 
 def validate_branch_name(name: str) -> str:
@@ -283,6 +303,24 @@ class LocalRepository:
             ok_exit_codes=(0, 1),
         )
         return res.exit_code == 0
+
+    def commit_subject(self, sha: str, *, timeout: float = 10.0) -> str | None:
+        """The commit's subject line, made safe to display; None when it cannot be read.
+
+        The text is untrusted repository content: control characters are dropped and the
+        result is capped at ``COMMIT_SUBJECT_MAX`` characters. It is only ever shown as text.
+        """
+        safe_sha = validate_sha(sha)
+        res = self._runner.run(
+            ["show", "-s", "--no-show-signature", "--format=%s", safe_sha],
+            cwd=self.repo_dir,
+            source=None,
+            timeout=timeout,
+            ok_exit_codes=(0, 128),
+        )
+        if res.exit_code != 0:
+            return None
+        return sanitize_commit_subject(res.stdout.decode("utf-8", errors="replace"))
 
     def is_ancestor(self, before: str, after: str, *, timeout: float = 10.0) -> bool:
         """Return True iff commit ``before`` is an ancestor of ``after``."""
