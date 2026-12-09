@@ -157,13 +157,7 @@ def _build_secret_rules() -> tuple[Rule, ...]:
             extensions=("*",),
             description="Pattern may indicate a hardcoded Slack workspace token.",
             remediation="Revoke the token and load Slack credentials via secret storage.",
-            examples=(
-                'slack_token = "xoxb-'
-                + "0" * 10
-                + "-"
-                + "0" * 10
-                + "-canarytoken1234\"",
-            ),
+            examples=('slack_token = "xoxb-' + "0" * 10 + "-" + "0" * 10 + '-canarytoken1234"',),
             counter_examples=('slack_token = "XOXB-0000000000-0000000000-canary"',),
         ),
         rule(
