@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 
 from aiscp.ai.resolve import resolve_ai_runtime
 from aiscp.ai.types import LLM_SCANNER_NAME
+from aiscp.ci.github_ci import GitHubCiClient
+from aiscp.ci.service import CiInstallService
 from aiscp.core.config import Settings
 from aiscp.core.crypto import UndecryptableError
-from aiscp.core.errors import NotFoundError
+from aiscp.core.errors import AppError, NotFoundError
 from aiscp.core.logging import get_logger
 from aiscp.core.scope import Scope
 from aiscp.findings.models import FindingHistory
@@ -24,7 +26,7 @@ from aiscp.findings.repository import FindingRepository
 from aiscp.gitsource.source import CloneSource, InvalidTokenError
 from aiscp.providers.base import InvalidCloneUrlError
 from aiscp.remediation.service import RemediationService
-from aiscp.repositories.models import Repository
+from aiscp.repositories.models import CiStatus, Repository
 from aiscp.scanner.types import Deadline, ScanAborted
 from aiscp.scans.lifecycle import ScanLifecycle
 from aiscp.scans.models import Scan, ScanFailureCode, ScanMode, ScanState
@@ -58,8 +60,10 @@ class ScanWorker:
         stop_event: threading.Event,
         clock: Callable[[], datetime] = _utcnow,
         monotonic_clock: Callable[[], float] = time.monotonic,
+        ci_client_factory: Callable[[], GitHubCiClient] = GitHubCiClient,
     ) -> None:
         self._settings = settings
+        self._ci_client_factory = ci_client_factory
         self._session_factory = session_factory
         self._pipeline = pipeline
         self._worker_id = worker_id
@@ -135,7 +139,8 @@ class ScanWorker:
         *,
         outcome: ScanOutcome | None = None,
         failure_code: ScanFailureCode | None = None,
-    ) -> None:
+    ) -> bool:
+        """Persist the terminal state; True when the scan completed as an effective FULL scan."""
         with self._session_factory() as session:
             scan = ScanRepository(session).lock_for_update(claimed.scan_id)
             if (
@@ -149,12 +154,13 @@ class ScanWorker:
                     scan_id=str(claimed.scan_id),
                     attempt=claimed.attempt,
                 )
-                return
+                return False
 
             scan.lease_owner = None
             scan.lease_expires_at = None
             scan.heartbeat_at = None
             lifecycle = ScanLifecycle(session, clock=self._clock)
+            completed_full = False
 
             if scan.cancel_requested_at is not None:
                 lifecycle.cancel(scan)
@@ -163,11 +169,61 @@ class ScanWorker:
                 # Quick 261209-aut: in the same transaction, queue fix proposals for findings
                 # that are new/reopened in this scan; the remediation worker picks them up.
                 self._queue_auto_remediations(session, scan)
+                completed_full = (
+                    scan.status == ScanState.COMPLETED.value and scan.mode == ScanMode.FULL.value
+                )
             elif failure_code is not None:
                 lifecycle.fail(scan, failure_code)
             else:  # pragma: no cover - defensive
                 lifecycle.fail(scan, ScanFailureCode.INTERNAL_ERROR)
             session.commit()
+            return completed_full
+
+    def _maybe_install_ci(self, claimed: ClaimedScan) -> None:
+        """Install the GitHub Actions push trigger after a completed FULL scan (261210-1uq).
+
+        Runs after the finalize transaction committed, in its own session, so no GitHub call is
+        made while the scan row is locked. A failure is logged with its fixed code and recorded
+        on the repository (``ci_status=failed``); it never changes the scan's outcome.
+        """
+        settings = self._settings
+        if not settings.ci_auto_install or settings.public_base_url is None:
+            return
+        with self._session_factory() as session:
+            repo = session.get(Repository, claimed.repository_id)
+            if (
+                repo is None
+                or repo.organization_id != claimed.organization_id
+                or repo.ci_status == CiStatus.INSTALLED.value
+            ):
+                return
+            scope = Scope(
+                organization_id=claimed.organization_id,
+                user_id=claimed.triggered_by or _SENTINEL_ACTOR_ID,
+            )
+            try:
+                CiInstallService(session, settings, self._ci_client_factory()).install(
+                    scope, repo.id, system_actor=True
+                )
+            except AppError as exc:
+                session.rollback()
+                _log.warning(
+                    "ci.auto_install.failed",
+                    scan_id=str(claimed.scan_id),
+                    repository_id=str(claimed.repository_id),
+                    code=exc.extra.get("code"),
+                    status=exc.status,
+                )
+            except Exception as exc:
+                # The scan is already committed; an unexpected install error must not stop the
+                # worker loop. Logged by class only (messages can carry upstream text).
+                session.rollback()
+                _log.warning(
+                    "ci.auto_install.error",
+                    scan_id=str(claimed.scan_id),
+                    repository_id=str(claimed.repository_id),
+                    error_class=type(exc).__name__,
+                )
 
     def _queue_auto_remediations(self, session: Session, scan: Scan) -> None:
         """Queue fix proposals after this completed scan.
@@ -327,7 +383,8 @@ class ScanWorker:
             self._queue.release(claimed)
             return True
 
-        self._fenced_finalize(claimed, outcome=outcome, failure_code=failure_code)
+        if self._fenced_finalize(claimed, outcome=outcome, failure_code=failure_code):
+            self._maybe_install_ci(claimed)
         return True
 
     def run_forever(self) -> None:
