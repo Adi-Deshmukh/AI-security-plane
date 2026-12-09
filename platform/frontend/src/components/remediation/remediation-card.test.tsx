@@ -54,35 +54,31 @@ afterEach(() => {
 });
 
 describe("RemediationCard", () => {
-  it("proposes a fix from the empty state and focuses the status region", async () => {
-    const api = fakeRemediationApi({
+  it("explains automatic generation in the empty state, with no Propose button", async () => {
+    fakeRemediationApi({
       sequence: [sampleRemediationList({ current: null, attempts_used: 0 })],
     });
     renderCard();
-    const propose = await screen.findByRole("button", { name: "Propose fix" });
-    await waitFor(() => expect(propose).toBeEnabled());
-    expect(screen.getByRole("heading", { name: "No fix proposed yet" })).toBeInTheDocument();
-
-    await userEvent.click(propose);
-
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Fix requested."));
-    expect(getCalls(api, "POST /api/v1/findings/")).toBe(1);
-    await waitFor(() =>
-      expect(document.activeElement).toHaveAttribute("tabindex", "-1"),
-    );
+    expect(await screen.findByRole("heading", { name: "No fix proposed yet" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/automatically proposes a single-file patch for new or reopened findings/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Fix proposals are generated automatically after each scan."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Propose fix" })).toBeNull();
   });
 
-  it("disables Propose fix and links to settings when AI is not configured", async () => {
+  it("links to settings and shows no Propose button when AI is not configured", async () => {
     fakeRemediationApi({
       sequence: [sampleRemediationList({ current: null })],
       settingsAiConfigured: false,
     });
     renderCard();
-    const propose = await screen.findByRole("button", { name: "Propose fix" });
-    await waitFor(() => expect(propose).toBeDisabled());
     expect(
-      screen.getByText(/No AI provider is configured\. Add a provider and API key in Settings/),
+      await screen.findByText(/No AI provider is configured\. Add a provider and API key in Settings/),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Propose fix" })).toBeNull();
     expect(screen.getByRole("link", { name: "Configure AI provider" })).toHaveAttribute(
       "href",
       "/settings#ai",
