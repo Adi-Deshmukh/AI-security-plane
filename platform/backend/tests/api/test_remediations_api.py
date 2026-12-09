@@ -36,7 +36,7 @@ NOW = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
 def _seed_org(db: Session, name: str) -> uuid.UUID:
     org_id = uuid.uuid7()
     db.add(Organization(id=org_id, name=name))
-    db.flush()
+    db.commit()  # survive a route's rollback on 4xx (savepoint test session)
     return org_id
 
 
@@ -56,7 +56,7 @@ def _seed_repo(db: Session, org_id: uuid.UUID, num: int, *, can_read: bool = Tru
         can_read=can_read,
     )
     db.add(repo)
-    db.flush()
+    db.commit()  # survive a route's rollback on 4xx (savepoint test session)
     return repo
 
 
@@ -88,7 +88,7 @@ def _seed_finding(
         ignored_reason="noise" if status == "ignored" else None,
     )
     db.add(finding)
-    db.flush()
+    db.commit()  # survive a route's rollback on 4xx (savepoint test session)
     return finding
 
 
@@ -153,7 +153,7 @@ def _seed_attempt(
     if status in ("accepted", "dismissed"):
         r.decided_at = NOW
     db.add(r)
-    db.flush()
+    db.commit()  # survive a route's rollback on 4xx (savepoint test session)
     return r
 
 
@@ -304,15 +304,17 @@ def test_request_with_provider_but_no_key_is_409(
 ) -> None:
     response = logged_in_client.put(
         AI_PROVIDER,
-        json={"provider": "openai_compatible", "model": "m", "base_url": "http://x.test/v1"},
+        json={
+            "provider": "openai_compatible",
+            "model": "m",
+            "base_url": "http://localhost:11434/v1",
+        },
     )
     assert response.status_code == 200, response.text
     assert logged_in_client.post(_rem_url(finding.id)).status_code == 409
 
 
-def test_other_tenant_finding_is_404(
-    ai_client: TestClient, db_session: Session
-) -> None:
+def test_other_tenant_finding_is_404(ai_client: TestClient, db_session: Session) -> None:
     other_org = _seed_org(db_session, "OtherRem")
     other_repo = _seed_repo(db_session, other_org, 7403)
     other_finding = _seed_finding(db_session, other_repo)

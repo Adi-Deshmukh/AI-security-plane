@@ -20,6 +20,7 @@ from aiscp.findings.router import router as findings_router
 from aiscp.health.router import router as health_router
 from aiscp.identity.router import protected as auth_protected_router
 from aiscp.identity.router import public as auth_public_router
+from aiscp.remediation.router import router as remediations_router
 from aiscp.repositories.router import router as repositories_router
 from aiscp.scans.router import router as scans_router
 from aiscp.settings.router import router as settings_router
@@ -66,5 +67,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(repositories_router, prefix=API_PREFIX)
     app.include_router(scans_router, prefix=API_PREFIX)
     app.include_router(findings_router, prefix=API_PREFIX)
+    app.include_router(remediations_router, prefix=API_PREFIX)
 
     return app
