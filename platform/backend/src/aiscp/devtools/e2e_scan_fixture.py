@@ -57,6 +57,12 @@ _SHELL_FILE_CONTENT: Final[str] = (
     "import subprocess\n\ndef run_diag(cmd: str) -> None:\n    subprocess.run(cmd, shell=True)\n"
 )
 
+_LEGACY_FILE_CONTENT: Final[str] = (
+    "def legacy_query(cursor: object, user_id: str) -> None:\n"
+    '    cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")\n'
+)
+_ADVANCE_REMEDIATION_COMMIT_TS: Final[datetime] = datetime(2026, 12, 8, 12, 10, tzinfo=UTC)
+
 
 class FixtureDatabaseError(Exception):
     """Raised when the configured database is missing or does not end in ``_e2e``."""
@@ -259,6 +265,23 @@ def advance_fixture(work_dir: Path) -> dict[str, str]:
     return {"head_sha": new_sha}
 
 
+def advance_remediation_fixture(work_dir: Path) -> dict[str, str]:
+    """Add the legacy SQL-injection file used by the auto-remediation E2E (quick 261209-aut)."""
+    iso = _ADVANCE_REMEDIATION_COMMIT_TS.isoformat()
+    legacy_file = work_dir / "app" / "legacy.py"
+    legacy_file.parent.mkdir(parents=True, exist_ok=True)
+    legacy_file.write_text(_LEGACY_FILE_CONTENT, encoding="utf-8", newline="\n")
+    _git(["add", "-A"], cwd=work_dir, commit_iso=iso)
+    _git(
+        ["commit", "-m", "feat: add legacy query helper (e2e remediation fixture)"],
+        cwd=work_dir,
+        commit_iso=iso,
+    )
+    _git(["push", "origin", FIXTURE_BRANCH], cwd=work_dir, commit_iso=iso)
+    new_sha = _git(["rev-parse", "HEAD"], cwd=work_dir, commit_iso=iso)
+    return {"head_sha": new_sha}
+
+
 def reset_e2e_audit(
     *,
     settings: Settings | None = None,
@@ -291,6 +314,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_adv = sub.add_parser("advance", help="Add incremental commit and push to bare repo")
     p_adv.add_argument("--work-dir", required=True)
 
+    p_adv_rem = sub.add_parser(
+        "advance-remediation",
+        help="Add the legacy SQL-injection file for the remediation E2E",
+    )
+    p_adv_rem.add_argument("--work-dir", required=True)
+
     sub.add_parser(
         "reset-audit",
         help="Clear audit_events on an _e2e database before alembic downgrade base",
@@ -312,6 +341,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (ConfigError, FixtureDatabaseError) as err:
             print(str(err), file=sys.stderr)
             return 2
+        return 0
+
+    if args.command == "advance-remediation":
+        payload = advance_remediation_fixture(Path(args.work_dir))
+        print(json.dumps(payload))
         return 0
 
     payload = advance_fixture(Path(args.work_dir))

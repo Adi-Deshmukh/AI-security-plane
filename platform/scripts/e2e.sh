@@ -165,6 +165,8 @@ e2e_repository_id="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).r
 py_exe="$(uv run python -c 'import sys; print(sys.executable)')"
 fixture_cmd_json="$(node -e 'process.stdout.write(JSON.stringify(process.argv.slice(1)))' \
   "$py_exe" -m aiscp.devtools.e2e_scan_fixture advance --work-dir "$work_dir_native")"
+fixture_cmd2_json="$(node -e 'process.stdout.write(JSON.stringify(process.argv.slice(1)))' \
+  "$py_exe" -m aiscp.devtools.e2e_scan_fixture advance-remediation --work-dir "$work_dir_native")"
 
 say "starting uvicorn on 127.0.0.1:$BACKEND_PORT (log: backend.log)"
 "${with_e2e_db[@]}" python -m uvicorn aiscp.main:create_app --factory \
@@ -239,6 +241,8 @@ AISCP_E2E_BASE_URL="$BASE_URL" \
   AISCP_E2E_EMAIL="$E2E_EMAIL" \
   AISCP_E2E_PASSWORD="$admin_password" \
   AISCP_E2E_REPOSITORY_ID="$e2e_repository_id" \
+  AISCP_E2E_FIXTURE_CMD2="$fixture_cmd2_json" \
+  AISCP_E2E_FIXTURE_WORK_DIR="$work_dir_native" \
   npx playwright test e2e/remediation.spec.ts
 AISCP_E2E_BASE_URL="$BASE_URL" \
   AISCP_E2E_EMAIL="$E2E_EMAIL" \

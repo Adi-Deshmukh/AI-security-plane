@@ -1,14 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { getFixtureRepositoryId, requiredFixtureEnv } from "./fixture-repo";
+import {
+  advanceRemediationFixture,
+  getFixtureRepositoryId,
+  requiredFixtureEnv,
+} from "./fixture-repo";
 
 /**
- * Phase 4 operator journey: propose -> Generating -> Awaiting review -> Accept.
+ * Quick 261209-aut journey: a scan finishing automatically generates the fix proposal.
  *
- * The API and worker are real; the worker runs the guarded test-only fake remediation provider
- * (AISCP_REMEDIATION_TEST_FAKE_LLM=true, set by e2e.sh/ps1), so no real AI provider is called.
- * An AI provider + key must still be configured because the worker requires a resolved runtime
- * before it will claim an attempt; a dummy key is set in Settings and removed afterwards.
+ * The API and workers are real; the remediation worker runs the guarded test-only fake provider
+ * (AISCP_REMEDIATION_TEST_FAKE_LLM=true, set by e2e.sh/ps1), so no real AI provider is called
+ * for remediation. Auto-queueing requires a configured provider, so Settings gets an
+ * openai-compatible provider pointing at 127.0.0.1:9 (nothing listens there): the scan AI stage
+ * fails fast locally and keeps the regex findings, and the dummy key is removed afterwards.
  */
 
 const EMAIL = requiredFixtureEnv("AISCP_E2E_EMAIL");
@@ -41,7 +46,10 @@ async function login(page: Page): Promise<void> {
 async function configureAiProvider(page: Page): Promise<void> {
   await page.goto("/settings");
   await page.getByRole("combobox", { name: "Provider" }).click();
-  await page.getByRole("option", { name: "OpenAI", exact: true }).click();
+  await page
+    .getByRole("option", { name: "OpenAI-compatible (Ollama, others)", exact: true })
+    .click();
+  await page.getByLabel("Base URL").fill("http://127.0.0.1:9/v1");
   await page.getByLabel("Model").fill("e2e-fake-model");
   await page.getByLabel("API key").fill(`sk-e2e-dummy-${Date.now()}`);
   await page.getByRole("button", { name: "Save AI settings" }).click();
@@ -61,41 +69,76 @@ async function removeAiKey(page: Page): Promise<void> {
   await expect(dialog).toBeHidden();
 }
 
-async function pickOpenFixtureFinding(page: Page, repositoryId: string): Promise<FindingItem> {
+async function pickLegacyFinding(page: Page, repositoryId: string): Promise<FindingItem> {
   const res = await page.request.get("/api/v1/findings");
   expect(res.status()).toBe(200);
   const body = (await res.json()) as { items: FindingItem[] };
-  // Deterministic choice: the OS-command-injection finding in app/shell.py. Replacing its lines
-  // with a comment removes the rule match, so the static re-scan can pass.
+  // Deterministic choice: the SQL-injection finding in the newly advanced app/legacy.py.
+  // Replacing its lines with a comment removes the rule match, so the static re-scan passes.
   const match = body.items.find(
     (item) =>
       item.repository_id === repositoryId &&
       item.status === "open" &&
-      item.rule_id === "INJ-CMD-PY" &&
-      item.file_path === "app/shell.py",
+      item.rule_id === "INJ-SQL-PY" &&
+      item.file_path === "app/legacy.py",
   );
   if (!match) {
-    throw new Error(
-      "No open INJ-CMD-PY finding in app/shell.py: run e2e/scans-findings.spec.ts first",
-    );
+    throw new Error("No open INJ-SQL-PY finding in app/legacy.py after the incremental scan");
   }
   return match;
 }
 
-test("operator proposes, reviews and accepts a fix; the finding stays open", async ({ page }) => {
-  test.setTimeout(180_000);
+test("scan completion auto-generates a proposal; operator reviews and accepts it", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
   const repositoryId = getFixtureRepositoryId();
   await login(page);
   await configureAiProvider(page);
   try {
-    const finding = await pickOpenFixtureFinding(page, repositoryId);
+    const advanced = advanceRemediationFixture();
+    expect(advanced.head_sha).toHaveLength(40);
 
+    await page.goto(`/repositories/${repositoryId}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "e2e-owner/vulnerable-app" }),
+    ).toBeVisible();
+    const rowsBefore = page.locator('[data-testid^="scan-row-"]');
+    const idsBefore = await rowsBefore.evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-testid")),
+    );
+    await page.getByRole("button", { name: /Run scan/ }).click();
+    await page.getByRole("menuitem", { name: /Incremental scan/ }).click();
+    // Wait for THIS scan's row (not the previous spec's completed incremental row).
+    await expect
+      .poll(
+        async () => {
+          const ids = await rowsBefore.evaluateAll((els) =>
+            els.map((el) => el.getAttribute("data-testid")),
+          );
+          return ids.some((id) => id !== null && !idsBefore.includes(id));
+        },
+        { timeout: 90_000 },
+      )
+      .toBe(true);
+    const newRowId = (
+      await rowsBefore.evaluateAll((els) =>
+        els.map((el) => el.getAttribute("data-testid")),
+      )
+    ).find((id) => id !== null && !idsBefore.includes(id));
+    const completedRow = page
+      .locator(`[data-testid="${newRowId}"]`)
+      .filter({ hasText: "Completed" });
+    await expect(completedRow).toBeVisible({ timeout: 90_000 });
+
+    // No button press: the completed scan queued the proposal itself.
+    const finding = await pickLegacyFinding(page, repositoryId);
     await page.goto(`/findings/${finding.id}`);
     await expect(page.getByRole("heading", { name: "AI Fix Proposal" })).toBeVisible();
-    await page.getByRole("button", { name: "Propose fix" }).click();
-
-    // The fake provider holds ~4 s, so the running state is observable.
-    await expect(page.getByText("Generating", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await page.getByRole("button", { name: "Propose fix" }).count()).toBe(0);
+    await expect(page.getByText(/Generating|Awaiting review/).first()).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByText("Awaiting review", { exact: true })).toBeVisible({
       timeout: 60_000,
     });

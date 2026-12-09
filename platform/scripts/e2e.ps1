@@ -98,6 +98,7 @@ try {
         $e2eRepositoryId = [string]$fixtureJson.repository_id
         $pyExe = (uv run python -c 'import sys; print(sys.executable)').Trim()
         $fixtureCmdJson = (@($pyExe, '-m', 'aiscp.devtools.e2e_scan_fixture', 'advance', '--work-dir', $workDir) | ConvertTo-Json -Compress)
+        $fixtureCmd2Json = (@($pyExe, '-m', 'aiscp.devtools.e2e_scan_fixture', 'advance-remediation', '--work-dir', $workDir) | ConvertTo-Json -Compress)
 
         Say "starting uvicorn on 127.0.0.1:$BackendPort"
         $backendArgs = $withE2eDb + @('python', '-m', 'uvicorn', 'aiscp.main:create_app', '--factory',
@@ -177,6 +178,7 @@ try {
         $env:AISCP_E2E_EMAIL = $E2EEmail
         $env:AISCP_E2E_BASE_URL = $BaseUrl
         $env:AISCP_E2E_FIXTURE_CMD = $fixtureCmdJson
+        $env:AISCP_E2E_FIXTURE_CMD2 = $fixtureCmd2Json
         $env:AISCP_E2E_FIXTURE_WORK_DIR = $workDir
         $env:AISCP_E2E_REPOSITORY_ID = $e2eRepositoryId
 
@@ -194,7 +196,7 @@ try {
     }
     $failed = $false
 } finally {
-    foreach ($name in 'AISCP_SMOKE_PASSWORD', 'AISCP_E2E_PASSWORD', 'AISCP_E2E_EMAIL', 'AISCP_E2E_BASE_URL', 'AISCP_E2E_FIXTURE_CMD', 'AISCP_E2E_FIXTURE_WORK_DIR', 'AISCP_E2E_REPOSITORY_ID') {
+    foreach ($name in 'AISCP_SMOKE_PASSWORD', 'AISCP_E2E_PASSWORD', 'AISCP_E2E_EMAIL', 'AISCP_E2E_BASE_URL', 'AISCP_E2E_FIXTURE_CMD', 'AISCP_E2E_FIXTURE_CMD2', 'AISCP_E2E_FIXTURE_WORK_DIR', 'AISCP_E2E_REPOSITORY_ID') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     Stop-Tree $frontend 'next start'
