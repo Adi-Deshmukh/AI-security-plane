@@ -175,6 +175,7 @@ say "starting scan worker (log: worker.log)"
 AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR="$fixtures_dir_native" \
   AISCP_SCAN_WORKDIR_ROOT="$scan_workdir_native" \
   AISCP_SCAN_TEST_HOLD_SECONDS=8 \
+  AISCP_REMEDIATION_TEST_FAKE_LLM=true \
   "${with_e2e_db[@]}" python -m aiscp.cli worker >"$log_dir/worker.log" 2>&1 &
 worker_pid=$!
 
@@ -234,6 +235,11 @@ AISCP_E2E_BASE_URL="$BASE_URL" \
   AISCP_E2E_FIXTURE_WORK_DIR="$work_dir_native" \
   AISCP_E2E_REPOSITORY_ID="$e2e_repository_id" \
   npx playwright test e2e/scans-findings.spec.ts
+AISCP_E2E_BASE_URL="$BASE_URL" \
+  AISCP_E2E_EMAIL="$E2E_EMAIL" \
+  AISCP_E2E_PASSWORD="$admin_password" \
+  AISCP_E2E_REPOSITORY_ID="$e2e_repository_id" \
+  npx playwright test e2e/remediation.spec.ts
 AISCP_E2E_BASE_URL="$BASE_URL" \
   AISCP_E2E_EMAIL="$E2E_EMAIL" \
   AISCP_E2E_PASSWORD="$admin_password" \

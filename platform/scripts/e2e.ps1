@@ -114,6 +114,7 @@ try {
             $env:AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR = $fixturesDir
             $env:AISCP_SCAN_WORKDIR_ROOT = $scanWorkdir
             $env:AISCP_SCAN_TEST_HOLD_SECONDS = '8'
+            $env:AISCP_REMEDIATION_TEST_FAKE_LLM = 'true'
             $worker = Start-Process -FilePath 'uv' -ArgumentList $workerArgs -NoNewWindow -PassThru `
                 -RedirectStandardOutput $workerOutLog `
                 -RedirectStandardError $workerErrLog
@@ -121,6 +122,7 @@ try {
             Remove-Item Env:AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR -ErrorAction SilentlyContinue
             Remove-Item Env:AISCP_SCAN_WORKDIR_ROOT -ErrorAction SilentlyContinue
             Remove-Item Env:AISCP_SCAN_TEST_HOLD_SECONDS -ErrorAction SilentlyContinue
+            Remove-Item Env:AISCP_REMEDIATION_TEST_FAKE_LLM -ErrorAction SilentlyContinue
         }
 
         $workerDeadline = (Get-Date).AddSeconds($ReadyTimeoutSeconds)
@@ -183,6 +185,8 @@ try {
 
         Say 'running Playwright (scans & findings)'
         Invoke-Checked 'playwright scans-findings' { npx playwright test e2e/scans-findings.spec.ts }
+        Say 'running Playwright (remediation)'
+        Invoke-Checked 'playwright remediation' { npx playwright test e2e/remediation.spec.ts }
         Say 'running Playwright (auth & settings)'
         Invoke-Checked 'playwright auth-settings' { npx playwright test e2e/auth-settings.spec.ts }
     } finally {
