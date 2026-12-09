@@ -18,8 +18,7 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, select, text
 
 from aiscp.ai.client import (
     CallBudget,
@@ -49,7 +48,7 @@ from aiscp.settings.service import CredentialService
 from aiscp.worker.remediation_runner import RemediationWorker
 from tests.unit.gitsource.conftest import make_repo
 
-CANARY = "AKIACANARYWORKER00001"
+CANARY = "AKIACANARYTEST000001"
 FILE_PATH = "app/config.py"
 DENIED_FILE = ".github/workflows/ci.yml"
 LINE = 30
@@ -80,8 +79,12 @@ def _proposal(**overrides: Any) -> str:
 class FakeLLM:
     """One-call fake; ``reply`` may be a string or an exception to raise."""
 
-    def __init__(self, reply: str | Exception) -> None:
+    provider = "fake"
+    model = "fake-model"
+
+    def __init__(self, reply: str | Exception, on_call: Callable[[], None] | None = None) -> None:
         self.reply = reply
+        self.on_call = on_call
         self.calls = 0
         self.prompts: list[tuple[str, str]] = []
         self.closed = False
@@ -89,12 +92,33 @@ class FakeLLM:
     def complete_json(self, *, system: str, user: str, budget: CallBudget) -> str:
         self.calls += 1
         self.prompts.append((system, user))
+        if self.on_call is not None:
+            self.on_call()
         if isinstance(self.reply, Exception):
             raise self.reply
         return self.reply
 
     def close(self) -> None:
         self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def _clean_remediation_audit(committed_session_factory: SessionFactory) -> Iterator[None]:
+    """Remove committed remediation audit events so the next session's downgrade stays valid.
+
+    These actions are added by a later migration; leaving them in ``aiscp_test`` would make the
+    older CHECK constraint from that migration's downgrade step reject existing rows.
+    """
+    yield
+    with committed_session_factory() as session:
+        session.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only"))
+        try:
+            session.execute(delete(AuditEvent).where(AuditEvent.action.like("remediation.%")))
+        finally:
+            session.execute(
+                text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only")
+            )
+        session.commit()
 
 
 @pytest.fixture
@@ -224,8 +248,9 @@ def _make_worker(
     *,
     stop_event: threading.Event | None = None,
     client_factory_error: Exception | None = None,
+    on_call: Callable[[], None] | None = None,
 ) -> tuple[RemediationWorker, FakeLLM]:
-    fake = FakeLLM(reply if not callable(reply) else reply())
+    fake = FakeLLM(reply if not callable(reply) else reply(), on_call=on_call)
 
     def llm_factory(runtime: AiProviderRuntime, s: Settings) -> LLMClient:
         if client_factory_error is not None:
@@ -279,31 +304,37 @@ def test_worker_proposes_with_full_provenance_and_honest_checks(
     row = _row(committed_session_factory, rid)
     assert row.status == RemediationState.PROPOSED.value
     assert row.reason_code is None
+    assert row.blob_sha is not None
     assert len(row.blob_sha) == 40
     assert row.provider == "openai"
     assert row.model == "gpt-test"
     assert row.prompt_version == REMEDIATION_PROMPT_VERSION
     assert (row.window_start_line, row.window_end_line) == (LINE - 5, LINE + 5)
     assert (row.edit_start_line, row.edit_end_line) == (LINE, LINE)
-    assert row.diff is not None and row.diff.startswith(f"--- a/{FILE_PATH}\n")
-    assert row.diff_sha256 is not None and len(row.diff_sha256) == 64
+    assert row.diff is not None
+    assert row.diff.startswith(f"--- a/{FILE_PATH}\n")
+    assert row.diff_sha256 is not None
+    assert len(row.diff_sha256) == 64
     assert row.model_confidence == "high"
     assert row.model_notes == "internal note"
     assert "rotate" in (row.explanation or "")
-    assert row.checks is not None and row.checks["static_only"] is True
+    assert row.checks is not None
+    assert row.checks["static_only"] is True
     assert {check["name"]: check["result"] for check in row.checks["checks"]} == {
         "patch_guards": "passed",
         "originating_rule": "passed",
         "new_findings": "passed",
     }
-    assert fake.calls == 1 and fake.closed is True
+    assert fake.calls == 1
+    assert fake.closed is True
     system, user = fake.prompts[0]
     assert CANARY not in system + user
     events = _audit(committed_session_factory, AuditAction.REMEDIATION_PROPOSED, rid)
     assert len(events) == 1
-    metadata = events[0].metadata or {}
+    metadata = events[0].metadata_ or {}
     assert metadata["remediation_id"] == str(rid)
-    assert "diff" not in metadata and "explanation" not in metadata
+    assert "diff" not in metadata
+    assert "explanation" not in metadata
 
 
 @pytest.mark.parametrize(
@@ -333,11 +364,13 @@ def test_guards_reject_without_storing_a_patch(
     row = _row(committed_session_factory, rid)
     assert row.status == RemediationState.REJECTED.value
     assert row.reason_code == code
-    assert row.diff is None and row.diff_sha256 is None and row.explanation is None
+    assert row.diff is None
+    assert row.diff_sha256 is None
+    assert row.explanation is None
     assert fake.closed is True
     events = _audit(committed_session_factory, AuditAction.REMEDIATION_REJECTED, rid)
     assert len(events) == 1
-    assert (events[0].metadata or {})["reason_code"] == code
+    assert (events[0].metadata_ or {})["reason_code"] == code
 
 
 def test_denied_path_is_rejected_without_any_llm_call(
@@ -358,7 +391,8 @@ def test_denied_path_is_rejected_without_any_llm_call(
     row = _row(committed_session_factory, rid)
     assert row.status == RemediationState.REJECTED.value
     assert row.reason_code == "path_denied"
-    assert row.provider is None and row.prompt_version is None
+    assert row.provider is None
+    assert row.prompt_version is None
 
 
 @pytest.mark.parametrize(
@@ -390,8 +424,10 @@ def test_provider_errors_map_to_fixed_codes(
     row = _row(committed_session_factory, rid)
     assert row.status == status
     assert row.reason_code == code
-    assert row.diff is None and row.explanation is None
-    assert fake.calls == 1 and fake.closed is True
+    assert row.diff is None
+    assert row.explanation is None
+    assert fake.calls == 1
+    assert fake.closed is True
 
 
 def test_client_construction_error_is_provider_error(
@@ -413,7 +449,8 @@ def test_client_construction_error_is_provider_error(
     assert worker.run_once() is True
     assert fake.calls == 0
     row = _row(committed_session_factory, rid)
-    assert row.status == "failed" and row.reason_code == "provider_error"
+    assert row.status == "failed"
+    assert row.reason_code == "provider_error"
 
 
 def test_stop_during_call_releases_attempt_to_queue(
@@ -427,14 +464,19 @@ def test_stop_during_call_releases_attempt_to_queue(
     _, rid = _seed_attempt(committed_session_factory, scope, repo, sha)
     stop_event = threading.Event()
     worker, fake = _make_worker(
-        worker_settings, committed_session_factory, LLMCancelledError(), stop_event=stop_event
+        worker_settings,
+        committed_session_factory,
+        LLMCancelledError(),
+        stop_event=stop_event,
+        on_call=stop_event.set,
     )
-    stop_event.set()
 
     assert worker.run_once() is True
     row = _row(committed_session_factory, rid)
     assert row.status == RemediationState.QUEUED.value
-    assert row.reason_code is None and row.attempts == 0
+    assert row.reason_code is None
+    assert row.attempts == 0
+    assert fake.calls == 1
     assert fake.closed is True
 
 
@@ -452,7 +494,8 @@ def test_missing_ai_config_fails_without_calling_the_model(
     assert worker.run_once() is True
     assert fake.calls == 0
     row = _row(committed_session_factory, rid)
-    assert row.status == "failed" and row.reason_code == "ai_not_configured"
+    assert row.status == "failed"
+    assert row.reason_code == "ai_not_configured"
 
 
 def test_unreadable_source_fails_without_calling_the_model(
@@ -471,7 +514,8 @@ def test_unreadable_source_fails_without_calling_the_model(
     assert worker.run_once() is True
     assert fake.calls == 0
     row = _row(committed_session_factory, rid)
-    assert row.status == "failed" and row.reason_code == "source_unavailable"
+    assert row.status == "failed"
+    assert row.reason_code == "source_unavailable"
 
 
 def test_unexpected_exception_fails_internally_without_leaking_text(
@@ -494,8 +538,10 @@ def test_unexpected_exception_fails_internally_without_leaking_text(
 
     assert worker.run_once() is True
     row = _row(committed_session_factory, rid)
-    assert row.status == "failed" and row.reason_code == "internal_error"
-    assert row.explanation is None and row.diff is None
+    assert row.status == "failed"
+    assert row.reason_code == "internal_error"
+    assert row.explanation is None
+    assert row.diff is None
     assert canary_message not in log_buf.getvalue()
     assert "RuntimeError" in log_buf.getvalue()
 
@@ -519,7 +565,8 @@ def test_lost_lease_skips_terminal_write(
     assert worker.run_once() is True
     row = _row(committed_session_factory, rid)
     assert row.status == RemediationState.RUNNING.value
-    assert row.reason_code is None and row.diff is None
+    assert row.reason_code is None
+    assert row.diff is None
     assert "remediation.worker.finalize.lease_lost" in log_buf.getvalue()
     assert fake.calls == 1
 
