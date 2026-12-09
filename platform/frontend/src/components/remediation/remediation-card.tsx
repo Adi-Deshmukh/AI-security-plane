@@ -123,16 +123,6 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
     setActionError(message);
   };
 
-  const propose = () => {
-    request.mutate(undefined, {
-      onSuccess: () => {
-        toast.success("Fix requested.");
-        focusStatus();
-      },
-      onError: (err) => handleError(err, "request a fix"),
-    });
-  };
-
   const regenerate = () => {
     request.mutate(undefined, {
       onSuccess: () => {
@@ -383,9 +373,9 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
         <>
           <h3 className="text-base font-semibold">No fix proposed yet</h3>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Ask the configured AI provider to propose a single-file patch for this finding. Only a
-            redacted window of about 40 lines around the finding, plus the rule details, is sent to
-            the provider.
+            After each scan, the configured AI provider automatically proposes a single-file patch
+            for new or reopened findings. Only a redacted window of about 40 lines around the
+            finding, plus the rule details, is sent to the provider.
           </p>
           {settingsQuery.data !== undefined && !aiConfigured && (
             <Alert className="w-full max-w-xl text-left">
@@ -403,21 +393,11 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
               </AlertDescription>
             </Alert>
           )}
-          <Button
-            type="button"
-            size="sm"
-            className="h-8"
-            disabled={!aiConfigured || pending}
-            onClick={propose}
-          >
-            {request.isPending ? (
-              <>
-                <Loader2 aria-hidden="true" className="animate-spin" /> Requesting…
-              </>
-            ) : (
-              "Propose fix"
-            )}
-          </Button>
+          {aiConfigured && (
+            <p className="text-sm text-muted-foreground">
+              Fix proposals are generated automatically after each scan.
+            </p>
+          )}
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
