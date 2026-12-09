@@ -128,6 +128,7 @@ def test_request_worker_propose_accept(
         can_read=True,
     )
     db_session.add(repo)
+    db_session.flush()
     bare, shas = make_repo(tmp_path, [{FILE_PATH: _file_text()}], name="flow_tmp.git")
     bare.rename(tmp_path / "fixtures" / "acme__flow-repo.git")
     finding_id = uuid.uuid7()
