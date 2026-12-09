@@ -2,7 +2,6 @@
 
 import { ArrowLeft, ExternalLink, GitCommitHorizontal, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { QueryError } from "@/components/query-error";
@@ -16,17 +15,9 @@ import { repositoryErrorMessage } from "@/lib/api/repositories";
 import { formatRelative, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
+import { DetailField } from "./detail-field";
 import { IgnoreFindingDialog } from "./ignore-finding-dialog";
 import { FindingStatusBadge, findingStatusLabel, SeverityBadge } from "./severity";
-
-function DetailField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 border-b pb-3 last:border-b-0 last:pb-0">
-      <dt className="text-xs leading-4 text-muted-foreground">{label}</dt>
-      <dd className="text-sm leading-5 text-foreground">{children}</dd>
-    </div>
-  );
-}
 
 function isSafeHttpsUrl(raw: string | null | undefined): raw is string {
   if (!raw) return false;

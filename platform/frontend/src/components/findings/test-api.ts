@@ -6,7 +6,9 @@ import type {
   FindingOut,
   FindingSummaryOut,
 } from "@/lib/api/findings";
+import type { RemediationListOut } from "@/lib/api/remediations";
 import type { RepositoryOut } from "@/lib/api/repositories";
+import type { SettingsOverview } from "@/lib/api/settings";
 import { jsonResponse, problemResponse } from "@/test-utils";
 
 export function sampleFinding(overrides: Partial<FindingOut> = {}): FindingOut {
@@ -70,7 +72,32 @@ export interface FakeFindingsApiOptions {
   listError?: { status: number; detail: string };
   ignoreError?: { status: number; detail: string };
   unignoreError?: { status: number; detail: string };
+  /** The remediation card on the detail page fetches these; defaults keep it quiet. */
+  remediations?: RemediationListOut;
+  settings?: SettingsOverview;
 }
+
+const EMPTY_REMEDIATIONS: RemediationListOut = {
+  current: null,
+  history: [],
+  attempts_used: 0,
+  attempt_cap: 5,
+  eligible: true,
+};
+
+const DEFAULT_SETTINGS: SettingsOverview = {
+  ai_provider: null,
+  ai_api_key: { kind: "ai_api_key", configured: false, status: null, updated_at: null },
+  github: { kind: "github_pat", configured: false, status: null, updated_at: null },
+  scanning: {
+    customized: false,
+    enabled_categories: ["sast", "secrets", "dependencies"],
+    excluded_globs: [],
+    max_file_size_kb: 1024,
+    min_severity: "info",
+    updated_at: null,
+  },
+};
 
 export function fakeFindingsApi(options: FakeFindingsApiOptions = {}) {
   const repos = structuredClone(options.repositories ?? [sampleRepo()]);
@@ -97,6 +124,12 @@ export function fakeFindingsApi(options: FakeFindingsApiOptions = {}) {
     }
     if (method === "GET" && path === "/api/v1/findings/summary") {
       return jsonResponse(summary);
+    }
+    if (method === "GET" && path === "/api/v1/settings") {
+      return jsonResponse(options.settings ?? DEFAULT_SETTINGS);
+    }
+    if (method === "GET" && /^\/api\/v1\/findings\/[^/]+\/remediations$/.test(path)) {
+      return jsonResponse(options.remediations ?? EMPTY_REMEDIATIONS);
     }
     if (method === "GET" && path === "/api/v1/findings") {
       if (options.listError) {
