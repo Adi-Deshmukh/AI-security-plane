@@ -25,6 +25,8 @@ from aiscp.findings.models import FindingHistory
 from aiscp.findings.repository import FindingRepository
 from aiscp.gitsource.source import CloneSource, InvalidTokenError
 from aiscp.providers.base import InvalidCloneUrlError
+from aiscp.providers.github.pulls import GitHubPullClient
+from aiscp.remediation.publish import PullRequestService
 from aiscp.remediation.service import RemediationService
 from aiscp.repositories.models import CiStatus, Repository
 from aiscp.scanner.types import Deadline, ScanAborted
@@ -61,9 +63,11 @@ class ScanWorker:
         clock: Callable[[], datetime] = _utcnow,
         monotonic_clock: Callable[[], float] = time.monotonic,
         ci_client_factory: Callable[[], GitHubCiClient] = GitHubCiClient,
+        pull_client_factory: Callable[[], GitHubPullClient] = GitHubPullClient,
     ) -> None:
         self._settings = settings
         self._ci_client_factory = ci_client_factory
+        self._pull_client_factory = pull_client_factory
         self._session_factory = session_factory
         self._pipeline = pipeline
         self._worker_id = worker_id
@@ -179,6 +183,68 @@ class ScanWorker:
             session.commit()
             return completed_full
 
+    def _sync_pull_requests(self, claimed: ClaimedScan) -> None:
+        """Sync this repository's open remediation PRs with GitHub (quick 261210-3ng).
+
+        Own session and transaction, committed before the scan is finalized. Never raises: a
+        failure only means the PR rows keep their last known state until the next scan.
+        """
+        scope = Scope(
+            organization_id=claimed.organization_id,
+            user_id=claimed.triggered_by or _SENTINEL_ACTOR_ID,
+        )
+        with self._session_factory() as session:
+            try:
+                PullRequestService(
+                    session, self._settings, self._pull_client_factory()
+                ).sync_open_for_repository(scope, claimed.repository_id)
+                session.commit()
+            except Exception as exc:
+                session.rollback()
+                _log.warning(
+                    "remediation_pr_sync.error",
+                    scan_id=str(claimed.scan_id),
+                    error_class=type(exc).__name__,
+                )
+
+    def refresh_ci_workflows(self) -> int:
+        """Bring every installed push-trigger workflow up to date (quick 261210-3ng).
+
+        Runs once at worker start: a tunnel restart changes ``AISCP_PUBLIC_BASE_URL``, and
+        restarting the worker then re-points every installed workflow at the new URL. Returns
+        the number of workflows re-committed. A failure is logged per repository, never raised.
+        """
+        if not self._settings.ci_auto_install or self._settings.public_base_url is None:
+            return 0
+        with self._session_factory() as session:
+            targets = list(
+                session.execute(
+                    select(Repository.id, Repository.organization_id).where(
+                        Repository.ci_status == CiStatus.INSTALLED.value
+                    )
+                ).tuples()
+            )
+        changed = 0
+        for repository_id, organization_id in targets:
+            with self._session_factory() as session:
+                scope = Scope(organization_id=organization_id, user_id=_SENTINEL_ACTOR_ID)
+                try:
+                    change = CiInstallService(
+                        session, self._settings, self._ci_client_factory()
+                    ).refresh_workflow(scope, repository_id)
+                except AppError as exc:
+                    _log.warning(
+                        "ci.workflow.refresh_failed",
+                        repository_id=str(repository_id),
+                        code=exc.extra.get("code"),
+                        status=exc.status,
+                    )
+                    continue
+                session.commit()
+                if change in ("created", "updated"):
+                    changed += 1
+        return changed
+
     def _maybe_install_ci(self, claimed: ClaimedScan) -> None:
         """Install the GitHub Actions push trigger after a completed FULL scan (261210-1uq).
 
@@ -191,20 +257,19 @@ class ScanWorker:
             return
         with self._session_factory() as session:
             repo = session.get(Repository, claimed.repository_id)
-            if (
-                repo is None
-                or repo.organization_id != claimed.organization_id
-                or repo.ci_status == CiStatus.INSTALLED.value
-            ):
+            if repo is None or repo.organization_id != claimed.organization_id:
                 return
             scope = Scope(
                 organization_id=claimed.organization_id,
                 user_id=claimed.triggered_by or _SENTINEL_ACTOR_ID,
             )
+            service = CiInstallService(session, settings, self._ci_client_factory())
             try:
-                CiInstallService(session, settings, self._ci_client_factory()).install(
-                    scope, repo.id, system_actor=True
-                )
+                if repo.ci_status == CiStatus.INSTALLED.value:
+                    # Quick 261210-3ng: keep the installed workflow's URL current.
+                    service.refresh_workflow(scope, repo.id)
+                else:
+                    service.install(scope, repo.id, system_actor=True)
             except AppError as exc:
                 session.rollback()
                 _log.warning(
@@ -344,6 +409,9 @@ class ScanWorker:
             self._wait_test_hold(claimed, deadline, _set_cancel)
             try:
                 outcome = self._pipeline.execute(inputs, source, deadline)
+                # While the heartbeat still holds the lease and before finalize: the auto-queue
+                # must see PRs merged or closed on GitHub in their real state.
+                self._sync_pull_requests(claimed)
             except PipelineFailure, ScanAborted:
                 raise
             except Exception as exc:
@@ -389,6 +457,7 @@ class ScanWorker:
 
     def run_forever(self) -> None:
         """Continuously recover and run queued scans until ``stop_event`` is set."""
+        self.refresh_ci_workflows()
         while not self._stop_event.is_set():
             processed = self.run_once()
             if not processed:

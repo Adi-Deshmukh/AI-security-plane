@@ -35,6 +35,7 @@ from aiscp.remediation.codes import CHECKS_SCHEMA_VERSION, VALIDATION_NOTICE
 from aiscp.remediation.diff import build_unified_diff, diff_sha256
 from aiscp.remediation.models import Remediation
 from aiscp.remediation.pr_models import RemediationPullRequest
+from aiscp.remediation.publish import PullRequestService, SyncCounts
 from aiscp.remediation.router import get_github_pull_client
 from aiscp.repositories.models import Repository
 from aiscp.settings.service import CredentialService
@@ -614,6 +615,81 @@ def test_refresh_records_close_on_github(
     again = pr_client.post(_url(rem))
     assert again.status_code == 201, again.text
     assert again.json()["revision"] == 2
+
+
+# -- post-scan bulk sync (quick 261210-3ng) ---------------------------------------------------
+
+
+def _sync(
+    db: Session,
+    settings: Settings,
+    github: FakeGitHub,
+    repo_id: uuid.UUID,
+    *,
+    handler: Callable[[httpx.Request], httpx.Response] | None = None,
+) -> SyncCounts:
+    service = PullRequestService(
+        db, settings, GitHubPullClient(transport=httpx.MockTransport(handler or github.handler))
+    )
+    scope = Scope(organization_id=DEFAULT_ORGANIZATION_ID, user_id=uuid.UUID(int=0))
+    counts = service.sync_open_for_repository(scope, repo_id)
+    db.commit()
+    return counts
+
+
+def test_bulk_sync_picks_up_merge_and_close_done_on_github(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    merged = _seed(db_session, DEFAULT_ORGANIZATION_ID)
+    pr_client.post(_url(merged))
+    github.merge_on_github(1)
+
+    counts = _sync(db_session, api_settings, github, merged.repository_id)
+
+    assert (counts.merged, counts.closed, counts.still_open, counts.failed) == (1, 0, 0, 0)
+    row = db_session.scalar(
+        select(RemediationPullRequest).where(RemediationPullRequest.remediation_id == merged.id)
+    )
+    assert row is not None
+    assert row.status == "merged"
+    assert row.branch_deleted is True
+    # The scan that ran is authoritative for the finding; the sync does not resolve it.
+    finding = db_session.get(Finding, merged.finding_id)
+    assert finding is not None
+    db_session.refresh(finding)
+    assert finding.status == "open"
+    assert len(_audit(db_session, AuditAction.REMEDIATION_PR_MERGED)) == 1
+
+
+def test_bulk_sync_records_close_and_leaves_open_prs(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID)
+    pr_client.post(_url(rem))
+    assert _sync(db_session, api_settings, github, rem.repository_id).still_open == 1
+
+    github.pulls[1]["state"] = "closed"
+    counts = _sync(db_session, api_settings, github, rem.repository_id)
+
+    assert counts.closed == 1
+    assert pr_client.get(_url(rem)).json()["status"] == "closed"
+    # Nothing left to sync: closed rows are not fetched again.
+    assert _sync(db_session, api_settings, github, rem.repository_id) == SyncCounts()
+
+
+def test_bulk_sync_survives_github_errors(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
+) -> None:
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID)
+    pr_client.post(_url(rem))
+
+    def unavailable(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(502, json={"message": "Bad gateway"})
+
+    counts = _sync(db_session, api_settings, github, rem.repository_id, handler=unavailable)
+
+    assert counts.failed == 1
+    assert pr_client.get(_url(rem)).json()["status"] == "open"
 
 
 # -- auto-accept + auto-publish (worker policy) -----------------------------------------------

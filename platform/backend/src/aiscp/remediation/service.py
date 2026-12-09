@@ -27,6 +27,7 @@ from aiscp.findings.models import SEVERITY_RANK, Finding, FindingStatus
 from aiscp.remediation.codes import RemediationState
 from aiscp.remediation.lifecycle import RemediationLifecycle
 from aiscp.remediation.models import Remediation
+from aiscp.remediation.pr_models import PullRequestState, RemediationPullRequest
 from aiscp.remediation.repository import RemediationRepository
 from aiscp.remediation.schemas import (
     RemediationListOut,
@@ -103,6 +104,21 @@ class RemediationService:
     def _ai_configured(self, scope: Scope) -> bool:
         """Presence check only: the API never decrypts the AI key (the worker does)."""
         return self._ai_configured_for(scope.organization_id)
+
+    def _pull_request_finished(self, remediation: Remediation) -> bool:
+        """True when the attempt's PR is merged or closed (quick 261210-3ng).
+
+        Its review cycle is over, so a scan that reopens the finding may queue a fresh attempt
+        instead of showing the old PR again. An accepted attempt without a PR, or with an open
+        PR, is still pending and keeps blocking.
+        """
+        status = self._session.scalar(
+            select(RemediationPullRequest.status).where(
+                RemediationPullRequest.remediation_id == remediation.id,
+                RemediationPullRequest.organization_id == remediation.organization_id,
+            )
+        )
+        return status in (PullRequestState.MERGED.value, PullRequestState.CLOSED.value)
 
     def _ai_configured_for(self, organization_id: uuid.UUID) -> bool:
         if AIProviderConfigRepository(self._session).get(organization_id) is None:
@@ -300,9 +316,12 @@ class RemediationService:
         if used >= self._settings.remediation_max_attempts_per_finding:
             return AutoSkipReason.ATTEMPT_CAP
         current = self._repo.find_current(org_id, locked.id)
-        if current is not None and current.status in (
-            RemediationState.PROPOSED.value,
-            RemediationState.ACCEPTED.value,
+        if current is not None and (
+            current.status == RemediationState.PROPOSED.value
+            or (
+                current.status == RemediationState.ACCEPTED.value
+                and not self._pull_request_finished(current)
+            )
         ):
             # Never override an operator's pending review or recorded approval automatically.
             return AutoSkipReason.CURRENT_ATTEMPT_REVIEWED

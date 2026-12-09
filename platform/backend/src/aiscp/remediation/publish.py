@@ -75,6 +75,8 @@ _log = structlog.get_logger(__name__)
 _UTF8_BOM: Final = b"\xef\xbb\xbf"
 _MERGEABLE_POLLS: Final = 5
 _POLL_SECONDS: Final = 1.0
+# Bounds the GitHub calls one scan makes while it holds its lease; the rest sync next scan.
+_SYNC_MAX_PER_RUN: Final = 50
 
 
 def _utcnow() -> datetime:
@@ -86,6 +88,14 @@ class PublishResult:
     pull_request: RemediationPullRequest
     created: bool
     notice: str | None = None
+
+
+@dataclass(slots=True)
+class SyncCounts:
+    merged: int = 0
+    closed: int = 0
+    still_open: int = 0
+    failed: int = 0
 
 
 def _provider_error(exc: ProviderError) -> AppError:
@@ -543,6 +553,69 @@ class PullRequestService:
         self._session.flush()
         return row
 
+    def sync_open_for_repository(self, scope: Scope, repository_id: uuid.UUID) -> SyncCounts:
+        """Pull GitHub's state for every PR row still ``open`` (quick 261210-3ng).
+
+        Run by the worker after a completed scan, so PRs merged or closed directly on GitHub stop
+        showing as open. A merge seen here does not resolve the finding: the scan that just ran
+        is authoritative for finding status. Each PR is isolated in a savepoint; a provider or
+        credential failure is logged with its class and never raised.
+        """
+        self._system_actor = True
+        counts = SyncCounts()
+        rows = list(
+            self._session.scalars(
+                select(RemediationPullRequest)
+                .where(
+                    RemediationPullRequest.organization_id == scope.organization_id,
+                    RemediationPullRequest.repository_id == repository_id,
+                    RemediationPullRequest.status == PullRequestState.OPEN.value,
+                )
+                .order_by(RemediationPullRequest.pr_number)
+                .limit(_SYNC_MAX_PER_RUN)
+            )
+        )
+        if not rows:
+            return counts
+        repo = self._repos.get(scope.organization_id, repository_id)
+        if repo is None:
+            return counts
+        try:
+            token = self._token(scope)
+        except AppError:
+            _log.info("remediation_pr_sync.skipped", repository_id=str(repository_id))
+            return counts
+        for row in rows:
+            try:
+                with self._session.begin_nested():
+                    pull = self._client.get_pull(token, repo.owner, repo.name, row.pr_number)
+                    self._sync(scope, token, repo, row, pull, None, resolve_finding=False)
+            except ProviderError as exc:
+                counts.failed += 1
+                _log.warning(
+                    "remediation_pr_sync.failed",
+                    repository_id=str(repository_id),
+                    pr=row.pr_number,
+                    error_class=type(exc).__name__,
+                )
+                continue
+            if row.status == PullRequestState.MERGED.value:
+                counts.merged += 1
+            elif row.status == PullRequestState.CLOSED.value:
+                counts.closed += 1
+            else:
+                counts.still_open += 1
+        self._session.flush()
+        _log.info(
+            "remediation_pr_sync.done",
+            repository_id=str(repository_id),
+            merged=counts.merged,
+            closed=counts.closed,
+            still_open=counts.still_open,
+            failed=counts.failed,
+        )
+        return counts
+
     def _sync(
         self,
         scope: Scope,
@@ -551,10 +624,17 @@ class PullRequestService:
         row: RemediationPullRequest,
         pull: PullInfo,
         request_id: str | None,
+        *,
+        resolve_finding: bool = True,
     ) -> None:
         if pull.merged:
             if row.status != PullRequestState.MERGED.value:
-                self._mark_merged(row, pull.merge_commit_sha or pull.head_sha, merged_by=None)
+                self._mark_merged(
+                    row,
+                    pull.merge_commit_sha or pull.head_sha,
+                    merged_by=None,
+                    resolve_finding=resolve_finding,
+                )
                 self._record(scope, AuditAction.REMEDIATION_PR_MERGED, row, request_id)
             if not row.branch_deleted:
                 self._delete_branch(token, repo, row)
@@ -565,13 +645,19 @@ class PullRequestService:
     # -- helpers ----------------------------------------------------------------------------------
 
     def _mark_merged(
-        self, row: RemediationPullRequest, merge_sha: str, *, merged_by: uuid.UUID | None
+        self,
+        row: RemediationPullRequest,
+        merge_sha: str,
+        *,
+        merged_by: uuid.UUID | None,
+        resolve_finding: bool = True,
     ) -> None:
         row.status = PullRequestState.MERGED.value
         row.merge_commit_sha = merge_sha
         row.merged_at = self._clock()
         row.merged_by = merged_by
-        self._resolve_finding(row, merged_by)
+        if resolve_finding:
+            self._resolve_finding(row, merged_by)
 
     def _resolve_finding(self, row: RemediationPullRequest, actor: uuid.UUID | None) -> None:
         """The merged fix closes its finding now; a later scan reopens it if still detected."""

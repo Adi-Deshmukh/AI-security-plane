@@ -28,6 +28,7 @@ from aiscp.core.scope import Scope
 from aiscp.findings.models import Finding
 from aiscp.remediation.codes import RemediationState
 from aiscp.remediation.models import Remediation
+from aiscp.remediation.pr_models import RemediationPullRequest
 from aiscp.remediation.service import RemediationService
 from aiscp.repositories.models import Repository
 from aiscp.scans.models import ScanMode
@@ -400,6 +401,79 @@ def test_queue_auto_skips_reviewed_or_active_current_attempt(
         session.commit()
     assert queued == 0
     assert len(_remediations(committed_session_factory, repo.id)) == 1
+
+
+def _seed_pr(
+    factory: SessionFactory, repo: Repository, remediation_id: uuid.UUID, status: str
+) -> None:
+    with factory() as session:
+        session.add(
+            RemediationPullRequest(
+                id=uuid.uuid7(),
+                organization_id=repo.organization_id,
+                repository_id=repo.id,
+                remediation_id=remediation_id,
+                status=status,
+                branch_name="aiscp/fix-x-a1",
+                base_branch="main",
+                base_sha="b" * 40,
+                head_sha="c" * 40,
+                pr_number=7,
+                pr_url="https://github.com/o/r/pull/7",
+                merge_commit_sha="e" * 40 if status == "merged" else None,
+                merged_at=NOW if status == "merged" else None,
+            )
+        )
+        session.commit()
+
+
+@pytest.mark.parametrize(
+    ("pr_status", "expected_queued"), [("merged", 1), ("closed", 1), ("open", 0)]
+)
+def test_queue_auto_retries_reopened_finding_whose_pr_is_finished(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    seeded_repo: tuple[Scope, Repository, str],
+    ai_config: Callable[[Scope], None],
+    pr_status: str,
+    expected_queued: int,
+) -> None:
+    """Quick 261210-3ng: a merged/closed PR no longer pins a reopened finding to it."""
+    scope, repo, _sha = seeded_repo
+    ai_config(scope)
+    finding_id = _seed_finding(committed_session_factory, repo, status="reopened")
+    rid = _seed_attempt(committed_session_factory, repo, finding_id, 1, "accepted")
+    _seed_pr(committed_session_factory, repo, rid, pr_status)
+    with committed_session_factory() as session:
+        queued = RemediationService(session, auto_settings).queue_auto_for_findings(
+            repo.organization_id, [finding_id], scan_id=uuid.uuid7(), repository_id=repo.id
+        )
+        session.commit()
+    assert queued == expected_queued
+    rows = _remediations(committed_session_factory, repo.id)
+    assert len(rows) == 1 + expected_queued
+    if expected_queued:
+        assert max(r.attempt_number for r in rows) == 2
+
+
+def test_queue_auto_backlog_does_not_repropose_after_operator_closed_pr(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    seeded_repo: tuple[Scope, Repository, str],
+    ai_config: Callable[[Scope], None],
+) -> None:
+    """A still-open finding whose PR the operator closed is not in this scan's transitions."""
+    scope, repo, _sha = seeded_repo
+    ai_config(scope)
+    finding_id = _seed_finding(committed_session_factory, repo)
+    rid = _seed_attempt(committed_session_factory, repo, finding_id, 1, "accepted")
+    _seed_pr(committed_session_factory, repo, rid, "closed")
+    with committed_session_factory() as session:
+        queued = RemediationService(session, auto_settings).queue_auto_for_findings(
+            repo.organization_id, [], scan_id=uuid.uuid7(), repository_id=repo.id
+        )
+        session.commit()
+    assert queued == 0
 
 
 def test_queue_auto_skips_denied_paths_and_attempt_cap(
