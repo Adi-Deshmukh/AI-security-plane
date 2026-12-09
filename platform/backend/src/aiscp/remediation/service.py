@@ -1,4 +1,4 @@
-"""Operator-facing remediation service: request / regenerate and tenant-scoped reads.
+"""Operator-facing remediation service: request / regenerate, accept / dismiss, scoped reads.
 
 Execution model: this service only creates queued attempts and reads results. It never calls an
 LLM, never decrypts the AI key and never touches git; the remediation worker does that work.
@@ -26,7 +26,7 @@ from aiscp.remediation.codes import RemediationState
 from aiscp.remediation.lifecycle import RemediationLifecycle
 from aiscp.remediation.models import Remediation
 from aiscp.remediation.repository import RemediationRepository
-from aiscp.remediation.schemas import RemediationListOut, RemediationOut
+from aiscp.remediation.schemas import RemediationListOut, RemediationOut, checks_allow_accept
 from aiscp.repositories.repository import RepositoryRepository
 from aiscp.settings.models import CredentialKind
 from aiscp.settings.repository import AIProviderConfigRepository, CredentialRepository
@@ -161,6 +161,74 @@ class RemediationService:
         )
         self._session.flush()
         return RequestResult(remediation=remediation, created=True)
+
+    # -- operator decisions -------------------------------------------------------------------
+
+    def accept(
+        self, scope: Scope, remediation_id: uuid.UUID, *, request_id: str | None
+    ) -> Remediation:
+        """proposed -> accepted, only for the current attempt with no FAILED check.
+
+        The finding is intentionally left untouched: Fixed is driven by scans, not acceptance.
+        """
+        remediation = self._lock_for_decision(scope, remediation_id)
+        current = self._repo.find_current(scope.organization_id, remediation.finding_id)
+        if (
+            remediation.status != RemediationState.PROPOSED.value
+            or current is None
+            or current.id != remediation.id
+            # Re-derived from the stored checks JSON on every call; never a client flag.
+            or not checks_allow_accept(remediation.checks)
+        ):
+            raise ConflictError("This proposal changed or cannot be accepted.")
+        self._lifecycle.accept(remediation, actor_id=scope.user_id)
+        self._record_decision(scope, remediation, AuditAction.REMEDIATION_ACCEPTED, request_id)
+        return remediation
+
+    def dismiss(
+        self, scope: Scope, remediation_id: uuid.UUID, *, request_id: str | None
+    ) -> Remediation:
+        """proposed -> dismissed (allowed with or without failed checks)."""
+        remediation = self._lock_for_decision(scope, remediation_id)
+        if remediation.status != RemediationState.PROPOSED.value:
+            raise ConflictError("This proposal changed or cannot be dismissed.")
+        self._lifecycle.dismiss(remediation, actor_id=scope.user_id)
+        self._record_decision(scope, remediation, AuditAction.REMEDIATION_DISMISSED, request_id)
+        return remediation
+
+    def _lock_for_decision(self, scope: Scope, remediation_id: uuid.UUID) -> Remediation:
+        """Lock the finding, then the attempt: the same order as ``request`` (no deadlock),
+        so a decision and a concurrent regenerate are serialized per finding."""
+        found = self._repo.get(scope.organization_id, remediation_id)
+        if found is None:
+            raise NotFoundError("Remediation not found.")
+        self._finding(scope, found.finding_id, for_update=True)
+        locked = self._repo.lock_for_update(scope.organization_id, remediation_id)
+        if locked is None:
+            raise NotFoundError("Remediation not found.")
+        return locked
+
+    def _record_decision(
+        self,
+        scope: Scope,
+        remediation: Remediation,
+        action: AuditAction,
+        request_id: str | None,
+    ) -> None:
+        self._audit.record(
+            organization_id=scope,
+            action=action,
+            target_type="remediation",
+            target_id=str(remediation.id),
+            metadata={
+                "remediation_id": str(remediation.id),
+                "finding_id": str(remediation.finding_id),
+                "attempt_number": remediation.attempt_number,
+                "diff_sha256": remediation.diff_sha256,
+            },
+            request_id=request_id,
+        )
+        self._session.flush()
 
     # -- reads --------------------------------------------------------------------------------
 

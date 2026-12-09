@@ -1,4 +1,4 @@
-"""Protected remediation routes: request/regenerate a fix and read attempts.
+"""Protected remediation routes: request/regenerate a fix, read attempts, accept/dismiss.
 
 Every route requires a session; unsafe methods also require the CSRF token (protected_router).
 The routes only create requests and read results; they never call an LLM or touch git.
@@ -63,3 +63,33 @@ def get_remediation(
 ) -> RemediationOut:
     """One remediation attempt."""
     return RemediationOut.from_model(RemediationService(db, settings).get(scope, remediation_id))
+
+
+@router.post("/remediations/{remediation_id}/accept", response_model=RemediationOut)
+def accept_remediation(
+    remediation_id: uuid.UUID,
+    db: DbSession,
+    settings: AppSettings,
+    scope: CurrentScope,
+    request_id: RequestId,
+) -> RemediationOut:
+    """Accept the current proposal when no static check failed; the finding stays open."""
+    remediation = RemediationService(db, settings).accept(
+        scope, remediation_id, request_id=request_id
+    )
+    return RemediationOut.from_model(remediation)
+
+
+@router.post("/remediations/{remediation_id}/dismiss", response_model=RemediationOut)
+def dismiss_remediation(
+    remediation_id: uuid.UUID,
+    db: DbSession,
+    settings: AppSettings,
+    scope: CurrentScope,
+    request_id: RequestId,
+) -> RemediationOut:
+    """Dismiss a proposal (the operator-facing "reject"; "Rejected" means a guard rejection)."""
+    remediation = RemediationService(db, settings).dismiss(
+        scope, remediation_id, request_id=request_id
+    )
+    return RemediationOut.from_model(remediation)

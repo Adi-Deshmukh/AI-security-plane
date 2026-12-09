@@ -105,6 +105,7 @@ def _get_urls(
     repository_id: str,
     scan_id: str,
     finding_id: str,
+    remediation_id: str,
 ) -> list[str]:
     """Every GET endpoint under /api with path parameters filled."""
     urls: list[str] = []
@@ -124,6 +125,8 @@ def _get_urls(
                 urls.append(filled)
         elif "{finding_id}" in path:
             urls.append(path.replace("{finding_id}", finding_id))
+        elif "{remediation_id}" in path:
+            urls.append(path.replace("{remediation_id}", remediation_id))
         else:
             assert "{" not in path, f"unfilled path parameter in {path}"
             urls.append(path)
@@ -308,12 +311,19 @@ def test_canary_secrets_never_leave_the_backend(
         assert finding_row is not None
         finding_id = str(finding_row.id)
 
+        # --- request an AI fix (queued only; the API never calls the provider) -------------
+        fix_resp = client.post(f"/api/v1/findings/{finding_id}/remediations")
+        assert fix_resp.status_code == 201, fix_resp.text
+        leaks.assert_response_clean(fix_resp, "request remediation")
+        remediation_id = fix_resp.json()["id"]
+
         # --- every GET route ---------------------------------------------------------------
         urls = _get_urls(
             app,
             repository_id=repo_id,
             scan_id=scan_id,
             finding_id=finding_id,
+            remediation_id=remediation_id,
         )
         assert f"{CREDENTIALS}/github_pat" in urls
         assert SETTINGS in urls
