@@ -72,6 +72,10 @@ export function sampleRepo(overrides: Partial<RepositoryOut> = {}): RepositoryOu
     last_scanned_sha: null,
     last_scan_ai_status: null,
     last_synced_at: "2026-12-08T11:00:00Z",
+    ci_status: "not_installed",
+    ci_error: null,
+    ci_installed_at: null,
+    ci_token_last4: null,
     created_at: "2026-12-08T09:00:00Z",
     updated_at: "2026-12-08T11:00:00Z",
     ...overrides,
@@ -180,6 +184,8 @@ export interface FakeRepoApiOptions {
   syncResult?: Partial<RepositoryOut>;
   /** Makes the fake sync endpoint answer with this problem instead. */
   syncError?: { status: number; detail: string };
+  /** Makes the fake CI install endpoint answer with this problem (and record ci_status=failed). */
+  ciInstallError?: { status: number; detail: string; code: string };
 }
 
 export function fakeRepositoriesApi(options: FakeRepoApiOptions = {}) {
@@ -281,6 +287,30 @@ export function fakeRepositoriesApi(options: FakeRepoApiOptions = {}) {
         repos = repos.filter((r) => r.id !== id);
         return new Response(null, { status: 204 });
       }
+    }
+    const ciMatch = /^\/api\/v1\/repositories\/([^/]+)\/ci\/install$/.exec(path);
+    if (ciMatch && method === "POST") {
+      const id = ciMatch[1];
+      const existing = repos.find((r) => r.id === id);
+      if (!existing) return problemResponse(404, { detail: "Repository not found." });
+      if (options.ciInstallError) {
+        const failed = { ...existing, ci_status: "failed" as const, ci_error: options.ciInstallError.code };
+        repos = repos.map((r) => (r.id === id ? failed : r));
+        return problemResponse(options.ciInstallError.status, {
+          detail: options.ciInstallError.detail,
+          code: options.ciInstallError.code,
+        });
+      }
+      const wasInstalled = existing.ci_status === "installed";
+      const installed: RepositoryOut = {
+        ...existing,
+        ci_status: "installed",
+        ci_error: null,
+        ci_installed_at: "2026-12-10T10:00:00Z",
+        ci_token_last4: wasInstalled ? "wxyz" : "abcd",
+      };
+      repos = repos.map((r) => (r.id === id ? installed : r));
+      return jsonResponse({ repository: installed, workflow: wasInstalled ? "unchanged" : "created" });
     }
     const syncMatch = /^\/api\/v1\/repositories\/([^/]+)\/sync$/.exec(path);
     if (syncMatch && method === "POST") {
