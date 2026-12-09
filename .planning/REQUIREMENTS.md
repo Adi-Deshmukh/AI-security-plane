@@ -74,16 +74,16 @@
 
 ### AI Remediation
 
-- [ ] **AI-01**: Operator can request an AI fix proposal for a finding; repository content sent to the model is minimal and redacted
-- [ ] **AI-02**: Model output is validated against a strict schema and converted to a patch artifact with provenance (source SHA, model, prompt version, digest)
-- [ ] **AI-03**: Patches that escape the repository, touch denied paths, exceed size limits or don't apply cleanly are rejected
+- [x] **AI-01**: Operator can request an AI fix proposal for a finding; repository content sent to the model is minimal and redacted
+- [x] **AI-02**: Model output is validated against a strict schema and converted to a patch artifact with provenance (source SHA, model, prompt version, digest)
+- [x] **AI-03**: Patches that escape the repository, touch denied paths, exceed size limits or don't apply cleanly are rejected
 - [ ] **AI-04**: Operator can review the diff and explanation and accept, reject or regenerate
 
 ### Patch Checks
 
 > 2026-12-09 operator decision: the Docker sandbox (former VAL-01, VAL-02) is deferred to v2 as V2-08. MVP remediations are statically re-scanned only and are never described as "validated" or "tested".
 
-- [ ] **VAL-03**: The originating deterministic rule is re-run on the patched file content (no repository code executed); result is PASSED, FAILED or NOT_APPLICABLE (LLM-originated findings: NOT_APPLICABLE; any LLM re-check is advisory only)
+- [x] **VAL-03**: The originating deterministic rule is re-run on the patched file content (no repository code executed); result is PASSED, FAILED or NOT_APPLICABLE (LLM-originated findings: NOT_APPLICABLE; any LLM re-check is advisory only)
 
 ### Pull Requests
 
@@ -169,13 +169,13 @@
 | FIND-01 | Phase 3 | Implemented (03-07, 03-10, 03-11) |
 | FIND-02 | Phase 3 | Implemented (03-07, 03-10, 03-11) |
 | FIND-03 | Phase 3 | Implemented (03-05, 03-07, 03-10, 03-11) |
-| AI-01 | Phase 4 | Pending |
-| AI-02 | Phase 4 | Pending |
-| AI-03 | Phase 4 | Pending |
+| AI-01 | Phase 4 | Complete |
+| AI-02 | Phase 4 | Complete |
+| AI-03 | Phase 4 | Complete |
 | AI-04 | Phase 4 | Pending |
 | VAL-01 | v2 (V2-08) | Deferred 2026-12-09 |
 | VAL-02 | v2 (V2-08) | Deferred 2026-12-09 |
-| VAL-03 | Phase 4 | Pending |
+| VAL-03 | Phase 4 | Complete |
 | PR-01 | Phase 5 | Pending |
 | PR-02 | Phase 5 | Pending |
 | PR-03 | Phase 5 | Pending |
