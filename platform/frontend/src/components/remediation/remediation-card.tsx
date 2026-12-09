@@ -28,6 +28,7 @@ import { AcceptFixDialog } from "./accept-fix-dialog";
 import { AttemptHistory } from "./attempt-history";
 import { PatchChecksList } from "./patch-checks-list";
 import { RemediationProvenance } from "./provenance";
+import { PullRequestPanel } from "./pull-request-panel";
 import { RegenerateFixDialog } from "./regenerate-fix-dialog";
 import { describeRemediationReason, formatReasonCode } from "./remediation-reason";
 import { RemediationStatusBadge, remediationStatusLabel } from "./remediation-status-badge";
@@ -315,8 +316,8 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
             <p className="text-xs text-muted-foreground tabular-nums">
               Accepted{" "}
               {formatRelative(Date.parse(attempt.decided_at ?? attempt.finished_at ?? attempt.created_at), now)}.
-              Pull request creation is not available yet.
             </p>
+            <PullRequestPanel remediationId={attempt.id} />
           </div>
         );
       case "rejected":

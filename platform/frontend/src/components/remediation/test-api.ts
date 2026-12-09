@@ -167,6 +167,9 @@ export function fakeRemediationApi(options: FakeRemediationApiOptions = {}) {
       }
       return jsonResponse(setCurrent({ status: "dismissed", accept_allowed: false }));
     }
+    if (method === "GET" && /^\/api\/v1\/remediations\/[^/]+\/pull-request$/.test(path)) {
+      return problemResponse(404, { detail: "No pull request has been created for this remediation." });
+    }
 
     throw new Error(`unexpected ${method} ${path}`);
   });

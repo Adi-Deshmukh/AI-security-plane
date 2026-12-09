@@ -1053,6 +1053,124 @@
         "title": "PatchCheckOut",
         "type": "object"
       },
+      "PullRequestOut": {
+        "properties": {
+          "base_branch": {
+            "title": "Base Branch",
+            "type": "string"
+          },
+          "base_sha": {
+            "title": "Base Sha",
+            "type": "string"
+          },
+          "branch_deleted": {
+            "title": "Branch Deleted",
+            "type": "boolean"
+          },
+          "branch_name": {
+            "title": "Branch Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "head_sha": {
+            "title": "Head Sha",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "merge_commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Commit Sha"
+          },
+          "merged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged At"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "pr_number": {
+            "title": "Pr Number",
+            "type": "integer"
+          },
+          "pr_url": {
+            "title": "Pr Url",
+            "type": "string"
+          },
+          "remediation_id": {
+            "format": "uuid",
+            "title": "Remediation Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "merged",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "remediation_id",
+          "status",
+          "revision",
+          "pr_number",
+          "pr_url",
+          "branch_name",
+          "base_branch",
+          "base_sha",
+          "head_sha",
+          "merge_commit_sha",
+          "merged_at",
+          "branch_deleted",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PullRequestOut",
+        "type": "object"
+      },
       "RemediationListOut": {
         "properties": {
           "attempt_cap": {
@@ -3634,6 +3752,180 @@
           }
         },
         "summary": "Dismiss Remediation",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
+    "/api/v1/remediations/{remediation_id}/pull-request": {
+      "get": {
+        "description": "The pull request published for this remediation (404 when none exists).",
+        "operationId": "get_pull_request_api_v1_remediations__remediation_id__pull_request_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Pull Request",
+        "tags": [
+          "remediations"
+        ]
+      },
+      "post": {
+        "description": "Commit the accepted fix on a new branch from the latest default branch and open a PR.",
+        "operationId": "create_pull_request_api_v1_remediations__remediation_id__pull_request_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Pull Request",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
+    "/api/v1/remediations/{remediation_id}/pull-request/merge": {
+      "post": {
+        "description": "Operator-initiated merge: verifies the head, merges, then deletes the branch.",
+        "operationId": "merge_pull_request_api_v1_remediations__remediation_id__pull_request_merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Pull Request",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
+    "/api/v1/remediations/{remediation_id}/pull-request/refresh": {
+      "post": {
+        "description": "Sync the PR state from GitHub; a PR merged on GitHub gets its branch deleted.",
+        "operationId": "refresh_pull_request_api_v1_remediations__remediation_id__pull_request_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Pull Request",
         "tags": [
           "remediations"
         ]
