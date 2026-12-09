@@ -161,6 +161,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/{finding_id}/remediations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Remediations
+         * @description Current attempt, older attempts (newest first) and the per-finding attempt budget.
+         */
+        get: operations["list_remediations_api_v1_findings__finding_id__remediations_get"];
+        put?: never;
+        /**
+         * Request Remediation
+         * @description Queue an AI fix attempt (201) or return the attempt already in progress (200).
+         */
+        post: operations["request_remediation_api_v1_findings__finding_id__remediations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/findings/{finding_id}/unignore": {
         parameters: {
             query?: never;
@@ -215,6 +239,66 @@ export interface paths {
         get: operations["ready_api_v1_health_ready_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediations/{remediation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Remediation
+         * @description One remediation attempt.
+         */
+        get: operations["get_remediation_api_v1_remediations__remediation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediations/{remediation_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Remediation
+         * @description Accept the current proposal when no static check failed; the finding stays open.
+         */
+        post: operations["accept_remediation_api_v1_remediations__remediation_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediations/{remediation_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Remediation
+         * @description Dismiss a proposal (the operator-facing "reject"; "Rejected" means a guard rejection).
+         */
+        post: operations["dismiss_remediation_api_v1_remediations__remediation_id__dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -867,6 +951,129 @@ export interface components {
         };
         /** @enum {string} */
         MigrationStatus: "ok" | "pending" | "error";
+        /** NewFindingOut */
+        NewFindingOut: {
+            /** Line */
+            line: number;
+            /** Rule Id */
+            rule_id: string;
+            /** Severity */
+            severity: string;
+        };
+        /** PatchCheckOut */
+        PatchCheckOut: {
+            /** Line */
+            line?: number | null;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "patch_guards" | "originating_rule" | "new_findings";
+            /**
+             * New Findings
+             * @default []
+             */
+            new_findings: components["schemas"]["NewFindingOut"][];
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "passed" | "failed" | "not_applicable";
+            /** Rule Id */
+            rule_id?: string | null;
+        };
+        /** RemediationListOut */
+        RemediationListOut: {
+            /** Attempt Cap */
+            attempt_cap: number;
+            /** Attempts Used */
+            attempts_used: number;
+            current: components["schemas"]["RemediationOut"] | null;
+            /** Eligible */
+            eligible: boolean;
+            /** History */
+            history: components["schemas"]["RemediationOut"][];
+        };
+        /** RemediationOut */
+        RemediationOut: {
+            /** Accept Allowed */
+            accept_allowed: boolean;
+            /** Attempt Number */
+            attempt_number: number;
+            /** Blob Sha */
+            blob_sha: string | null;
+            /** Checks */
+            checks: components["schemas"]["PatchCheckOut"][];
+            /** Commit Sha */
+            commit_sha: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Diff */
+            diff: string | null;
+            /** Diff Sha256 */
+            diff_sha256: string | null;
+            /** Edit End Line */
+            edit_end_line: number | null;
+            /** Edit Start Line */
+            edit_start_line: number | null;
+            /** Explanation */
+            explanation: string | null;
+            /** File Path */
+            file_path: string;
+            /**
+             * Finding Id
+             * Format: uuid
+             */
+            finding_id: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Model Confidence */
+            model_confidence: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Provider */
+            provider: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Static Only
+             * @default true
+             * @constant
+             */
+            static_only: true;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "proposed" | "rejected" | "failed" | "accepted" | "dismissed" | "superseded";
+            /** Threshold Severity */
+            threshold_severity: string | null;
+            /**
+             * Validation Notice
+             * @default No sandbox or runtime validation was performed.
+             * @constant
+             */
+            validation_notice: "No sandbox or runtime validation was performed.";
+        };
         /**
          * ReportFindingOut
          * @description Sanitized finding entry included inside a scan report.
@@ -1618,6 +1825,68 @@ export interface operations {
             };
         };
     };
+    list_remediations_api_v1_findings__finding_id__remediations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_remediation_api_v1_findings__finding_id__remediations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     unignore_finding_api_v1_findings__finding_id__unignore_post: {
         parameters: {
             query?: never;
@@ -1698,6 +1967,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReady"];
+                };
+            };
+        };
+    };
+    get_remediation_api_v1_remediations__remediation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remediation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_remediation_api_v1_remediations__remediation_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remediation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_remediation_api_v1_remediations__remediation_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remediation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

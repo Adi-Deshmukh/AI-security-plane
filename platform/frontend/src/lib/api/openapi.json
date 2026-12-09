@@ -972,6 +972,399 @@
         ],
         "type": "string"
       },
+      "NewFindingOut": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "severity",
+          "line"
+        ],
+        "title": "NewFindingOut",
+        "type": "object"
+      },
+      "PatchCheckOut": {
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "name": {
+            "enum": [
+              "patch_guards",
+              "originating_rule",
+              "new_findings"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "new_findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NewFindingOut"
+            },
+            "title": "New Findings",
+            "type": "array"
+          },
+          "result": {
+            "enum": [
+              "passed",
+              "failed",
+              "not_applicable"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          }
+        },
+        "required": [
+          "name",
+          "result"
+        ],
+        "title": "PatchCheckOut",
+        "type": "object"
+      },
+      "RemediationListOut": {
+        "properties": {
+          "attempt_cap": {
+            "title": "Attempt Cap",
+            "type": "integer"
+          },
+          "attempts_used": {
+            "title": "Attempts Used",
+            "type": "integer"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RemediationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RemediationOut"
+            },
+            "title": "History",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "history",
+          "attempts_used",
+          "attempt_cap",
+          "eligible"
+        ],
+        "title": "RemediationListOut",
+        "type": "object"
+      },
+      "RemediationOut": {
+        "properties": {
+          "accept_allowed": {
+            "title": "Accept Allowed",
+            "type": "boolean"
+          },
+          "attempt_number": {
+            "title": "Attempt Number",
+            "type": "integer"
+          },
+          "blob_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blob Sha"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/PatchCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
+          },
+          "diff_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Sha256"
+          },
+          "edit_end_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit End Line"
+          },
+          "edit_start_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Start Line"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "finding_id": {
+            "format": "uuid",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "static_only": {
+            "const": true,
+            "default": true,
+            "title": "Static Only",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "proposed",
+              "rejected",
+              "failed",
+              "accepted",
+              "dismissed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Severity"
+          },
+          "validation_notice": {
+            "const": "No sandbox or runtime validation was performed.",
+            "default": "No sandbox or runtime validation was performed.",
+            "title": "Validation Notice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "finding_id",
+          "repository_id",
+          "attempt_number",
+          "status",
+          "reason_code",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "decided_at",
+          "commit_sha",
+          "file_path",
+          "blob_sha",
+          "provider",
+          "model",
+          "prompt_version",
+          "diff",
+          "diff_sha256",
+          "explanation",
+          "model_confidence",
+          "edit_start_line",
+          "edit_end_line",
+          "checks",
+          "threshold_severity",
+          "accept_allowed"
+        ],
+        "title": "RemediationOut",
+        "type": "object"
+      },
       "ReportFindingOut": {
         "description": "Sanitized finding entry included inside a scan report.",
         "properties": {
@@ -2913,6 +3306,92 @@
         ]
       }
     },
+    "/api/v1/findings/{finding_id}/remediations": {
+      "get": {
+        "description": "Current attempt, older attempts (newest first) and the per-finding attempt budget.",
+        "operationId": "list_remediations_api_v1_findings__finding_id__remediations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Remediations",
+        "tags": [
+          "remediations"
+        ]
+      },
+      "post": {
+        "description": "Queue an AI fix attempt (201) or return the attempt already in progress (200).",
+        "operationId": "request_remediation_api_v1_findings__finding_id__remediations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Remediation",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
     "/api/v1/findings/{finding_id}/unignore": {
       "post": {
         "description": "Restore an ignored finding to its previous lifecycle status.",
@@ -3025,6 +3504,138 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/remediations/{remediation_id}": {
+      "get": {
+        "description": "One remediation attempt.",
+        "operationId": "get_remediation_api_v1_remediations__remediation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Remediation",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
+    "/api/v1/remediations/{remediation_id}/accept": {
+      "post": {
+        "description": "Accept the current proposal when no static check failed; the finding stays open.",
+        "operationId": "accept_remediation_api_v1_remediations__remediation_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Remediation",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
+    "/api/v1/remediations/{remediation_id}/dismiss": {
+      "post": {
+        "description": "Dismiss a proposal (the operator-facing \"reject\"; \"Rejected\" means a guard rejection).",
+        "operationId": "dismiss_remediation_api_v1_remediations__remediation_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Remediation",
+        "tags": [
+          "remediations"
         ]
       }
     },
