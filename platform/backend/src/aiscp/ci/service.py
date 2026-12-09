@@ -21,6 +21,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -61,6 +62,7 @@ from aiscp.providers.base import (
     ProviderNotFoundError,
     ProviderPermissionError,
     ProviderRateLimitedError,
+    ProviderUnavailableError,
 )
 from aiscp.providers.github.pulls import ProviderConflictError
 from aiscp.repositories.models import CiStatus, Repository
@@ -78,6 +80,11 @@ _SENTINEL_ACTOR_ID: Final = uuid.UUID(int=0)
 
 PushStatus = Literal["queued", "coalesced", "ignored"]
 WorkflowChange = Literal["created", "updated", "unchanged"]
+
+
+# A dropped connection on the workflow commit is retried this many times in total.
+_COMMIT_ATTEMPTS = 3
+_COMMIT_RETRY_SECONDS = 1.0
 
 
 def _utcnow() -> datetime:
@@ -147,11 +154,13 @@ class CiInstallService:
         client: GitHubCiClient,
         *,
         clock: Callable[[], datetime] = _utcnow,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._session = session
         self._settings = settings
         self._client = client
         self._clock = clock
+        self._sleep = sleep
         self._repos = RepositoryRepository(session)
         self._audit = AuditService(session)
 
@@ -284,21 +293,44 @@ class CiInstallService:
     def _commit_workflow(
         self, gh_token: SecretStr, repo: Repository, workflow: bytes
     ) -> WorkflowChange:
+        """Create or update the workflow file; retries a dropped connection (quick 261210-1uq).
+
+        A dropped connection may still have committed on GitHub's side, so each retry re-reads
+        the file first: matching content means the earlier write landed. Otherwise it writes
+        again against the current blob sha, so a retry never makes a duplicate commit.
+        """
         branch = repo.default_branch
-        remote = self._client.get_file(gh_token, repo.owner, repo.name, WORKFLOW_PATH, branch)
-        if remote is not None and remote.content == workflow:
+        initial = self._client.get_file(gh_token, repo.owner, repo.name, WORKFLOW_PATH, branch)
+        if initial is not None and initial.content == workflow:
             return "unchanged"
-        self._client.put_file(
-            gh_token,
-            repo.owner,
-            repo.name,
-            path=WORKFLOW_PATH,
-            branch=branch,
-            content=workflow,
-            blob_sha=None if remote is None else remote.blob_sha,
-            message=COMMIT_MESSAGE,
-        )
-        return "created" if remote is None else "updated"
+        change: WorkflowChange = "created" if initial is None else "updated"
+        remote = initial
+        for attempt in range(_COMMIT_ATTEMPTS):
+            try:
+                self._client.put_file(
+                    gh_token,
+                    repo.owner,
+                    repo.name,
+                    path=WORKFLOW_PATH,
+                    branch=branch,
+                    content=workflow,
+                    blob_sha=None if remote is None else remote.blob_sha,
+                    message=COMMIT_MESSAGE,
+                )
+                return change
+            except ProviderUnavailableError:
+                if attempt == _COMMIT_ATTEMPTS - 1:
+                    raise
+                _log.warning(
+                    "ci.install.commit_retry", repository_id=str(repo.id), attempt=attempt + 1
+                )
+                self._sleep(_COMMIT_RETRY_SECONDS * (attempt + 1))
+                remote = self._client.get_file(
+                    gh_token, repo.owner, repo.name, WORKFLOW_PATH, branch
+                )
+                if remote is not None and remote.content == workflow:
+                    return change  # the dropped request had committed
+        raise AssertionError("unreachable")  # pragma: no cover
 
     # -- push -----------------------------------------------------------------------------------
 

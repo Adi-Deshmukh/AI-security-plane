@@ -293,3 +293,43 @@ def test_raw_trigger_token_never_stored_or_logged(
             {"p": f"%{trigger}%"},
         ).scalar_one()
         assert hits == 0, table
+
+
+# -- quick 261210-1uq live bug: a dropped connection on the workflow commit ---------------------
+
+
+def test_dropped_workflow_commit_is_retried_and_installs(
+    ci_client: TestClient, github: FakeCiGitHub, db_session: Session
+) -> None:
+    """Live dev run: one RemoteProtocolError on the PUT marked the repo failed with no retry."""
+    repo = _repo(db_session)
+    github.drop_puts = 1
+    response = ci_client.post(_install_url(repo))
+    assert response.status_code == 200, response.text
+    assert response.json()["repository"]["ci_status"] == "installed"
+    assert github.files[("main", WORKFLOW_PATH)] == _expected_workflow()
+    assert len(github.commits) == 1
+
+
+def test_dropped_response_after_commit_does_not_commit_twice(
+    ci_client: TestClient, github: FakeCiGitHub, db_session: Session
+) -> None:
+    repo = _repo(db_session)
+    github.drop_puts = 1
+    github.drop_lands = True
+    response = ci_client.post(_install_url(repo))
+    assert response.status_code == 200, response.text
+    assert response.json()["repository"]["ci_status"] == "installed"
+    assert len(github.commits) == 1  # the re-read saw the landed write; no second commit
+
+
+def test_persistent_connection_drops_still_mark_failed(
+    ci_client: TestClient, github: FakeCiGitHub, db_session: Session
+) -> None:
+    repo = _repo(db_session)
+    github.drop_puts = 10
+    response = ci_client.post(_install_url(repo))
+    assert response.status_code == 502, response.text
+    db_session.refresh(repo)
+    assert repo.ci_status == "failed"
+    assert github.commits == []

@@ -39,6 +39,10 @@ class FakeCiGitHub:
     calls: list[tuple[str, str]] = field(default_factory=list)
     # Operation name ("public_key", "secret_put", "contents_get", "contents_put") -> status.
     fail: dict[str, int] = field(default_factory=dict)
+    # Drop the next N contents PUTs at the connection level. With ``drop_lands`` the write is
+    # applied first and only the response is lost (it committed on GitHub's side).
+    drop_puts: int = 0
+    drop_lands: bool = False
 
     def client(self) -> GitHubCiClient:
         return GitHubCiClient(transport=httpx.MockTransport(self.handler))
@@ -103,6 +107,11 @@ class FakeCiGitHub:
                 failure = self._failure("contents_put")
                 if failure is not None:
                     return failure
+                dropping = self.drop_puts > 0
+                if dropping:
+                    self.drop_puts -= 1
+                    if not self.drop_lands:
+                        raise httpx.RemoteProtocolError("Server disconnected", request=request)
                 body = json.loads(request.content)
                 key = (body["branch"], file_path)
                 current = self.files.get(key)
@@ -116,6 +125,8 @@ class FakeCiGitHub:
                     f"c{len(self.commits)}".encode(), usedforsecurity=False
                 ).hexdigest()
                 self.commits.append({"message": body["message"], "path": file_path, **body})
+                if dropping:  # committed, but the response never reaches the client
+                    raise httpx.RemoteProtocolError("Server disconnected", request=request)
                 return httpx.Response(
                     201 if current is None else 200, json={"commit": {"sha": commit_sha}}
                 )
