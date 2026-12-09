@@ -96,7 +96,18 @@ Plans:
   3. The operator can review the diff and explanation and accept, reject or regenerate the proposal.
   4. The originating deterministic rule is re-run on the patched file content, with no repository code executed, and the result is shown as PASSED, FAILED or NOT_APPLICABLE. LLM-originated findings get NOT_APPLICABLE for the deterministic re-run, and any LLM re-check is labelled advisory only.
   5. The UI and the stored artifact state explicitly that no sandbox or runtime validation was performed. Nothing is labelled "validated" or "tested".
-**Plans**: TBD
+**Plans**: 10 plans in 6 waves
+Plans:
+- [ ] 04-01-PLAN.md — Remediation contract: enums (lowercase), `remediations` table + migration 0007 (audit CHECK widened), lifecycle, `remediation_*` settings (W1)
+- [ ] 04-02-PLAN.md — Pure input side: redacted context window, hardened prompt, strict proposal parser (W2)
+- [ ] 04-03-PLAN.md — Pure output side: deterministic patch guards, platform-built diff + sha256, static re-scan (W2)
+- [ ] 04-04-PLAN.md — API slice: request/regenerate (cap), list/get, accept/dismiss; tenant-scoped, CSRF, audited (W2)
+- [ ] 04-05-PLAN.md — Worker infrastructure: parallel RemediationQueue (SKIP LOCKED/lease/fencing) + single-blob git reader (W2)
+- [ ] 04-06-PLAN.md — RemediationWorker pipeline + alternating `aiscp worker` loop; backend happy-path slice test (W3)
+- [ ] 04-07-PLAN.md — Frontend data layer + leaf components: hooks/polling, reason copy, status badge, unified diff, checks list, notice (W3)
+- [ ] 04-08-PLAN.md — AI Fix Proposal card on finding detail: states, actions, dialogs, history (W4)
+- [ ] 04-09-PLAN.md — Guarded test-only fake remediation LLM + Playwright propose/review/accept journey (W5)
+- [ ] 04-10-PLAN.md — ADR 0008 + operator visual sign-off (W6, checkpoint)
 **UI hint**: yes
 
 ### Phase 5: Remediation Pull Requests
