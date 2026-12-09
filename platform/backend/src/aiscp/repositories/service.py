@@ -45,6 +45,7 @@ from aiscp.providers.github.validation import (
 from aiscp.repositories.models import ConnectionStatus, Repository, ScanStatus
 from aiscp.repositories.repository import RepositoryRepository
 from aiscp.repositories.schemas import (
+    CiStatusName,
     ConnectionStatusName,
     GitHubRepositoryCandidateOut,
     GitHubRepositoryListOut,
@@ -92,6 +93,10 @@ def _to_out(row: Repository) -> RepositoryOut:
         last_scanned_sha=row.last_scanned_sha,
         last_scan_ai_status=row.last_scan_ai_status,
         last_synced_at=row.last_synced_at,
+        ci_status=cast(CiStatusName, row.ci_status),
+        ci_error=row.ci_error,
+        ci_installed_at=row.ci_installed_at,
+        ci_token_last4=row.ci_token_last4,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )

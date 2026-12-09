@@ -18,6 +18,7 @@ ConnectionStatusName = Literal[
     "connected", "access_denied", "not_found", "token_missing", "token_invalid", "error"
 ]
 ScanStatusName = Literal["not_scanned", "pending", "running", "completed", "failed", "cancelled"]
+CiStatusName = Literal["not_installed", "installed", "failed"]
 TokenTypeName = Literal["classic", "fine_grained", "oauth", "unknown"]
 TokenStatusName = Literal["valid", "invalid", "not_configured", "undecryptable", "unreachable"]
 
@@ -138,6 +139,11 @@ class RepositoryOut(BaseModel):
     # ai_status of the latest completed scan (quick task 261209-0o7); null otherwise.
     last_scan_ai_status: str | None = None
     last_synced_at: datetime | None = None
+    # GitHub Actions push trigger (quick 261210-1uq). The token hash is never exposed.
+    ci_status: CiStatusName = "not_installed"
+    ci_error: str | None = Field(default=None, description="Fixed error code of the last install.")
+    ci_installed_at: datetime | None = None
+    ci_token_last4: str | None = None
     created_at: datetime
     updated_at: datetime
 

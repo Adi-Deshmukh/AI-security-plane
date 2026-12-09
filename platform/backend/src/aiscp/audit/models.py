@@ -46,6 +46,7 @@ class AuditAction(StrEnum):
     REMEDIATION_PR_REBUILT = "remediation.pr_rebuilt"
     REMEDIATION_PR_MERGED = "remediation.pr_merged"
     REMEDIATION_PR_CLOSED = "remediation.pr_closed"
+    REPOSITORY_CI_INSTALLED = "repository.ci_installed"
 
 
 class AuditEvent(CreatedAtMixin, Base):

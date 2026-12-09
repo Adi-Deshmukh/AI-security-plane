@@ -16,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    LargeBinary,
     Text,
     UniqueConstraint,
     text,
@@ -48,6 +49,17 @@ class ScanStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class CiStatus(StrEnum):
+    """GitHub Actions push-trigger install state (quick 261210-1uq)."""
+
+    NOT_INSTALLED = "not_installed"
+    INSTALLED = "installed"
+    FAILED = "failed"
+
+
+CI_TOKEN_HASH_BYTES = 32
+
+
 class Repository(TimestampMixin, Base):
     __tablename__ = "repositories"
     __table_args__ = (
@@ -75,6 +87,12 @@ class Repository(TimestampMixin, Base):
             + sql_in_list("last_scan_ai_status", [s.value for s in AiStatus]),
             name="last_scan_ai_status",
         ),
+        CheckConstraint(sql_in_list("ci_status", [s.value for s in CiStatus]), name="ci_status"),
+        CheckConstraint(
+            f"ci_token_hash IS NULL OR octet_length(ci_token_hash) = {CI_TOKEN_HASH_BYTES}",
+            name="ci_token_hash_length",
+        ),
+        Index("uq_repositories_ci_token_hash", "ci_token_hash", unique=True),
     )
 
     id: Mapped[uuid_pk]
@@ -109,3 +127,12 @@ class Repository(TimestampMixin, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # GitHub Actions push trigger (quick 261210-1uq). ``ci_error`` is a fixed code, never a
+    # message. Only the SHA-256 of the trigger token is stored; the raw token never is.
+    ci_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'not_installed'")
+    )
+    ci_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ci_installed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ci_token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    ci_token_last4: Mapped[str | None] = mapped_column(Text, nullable=True)

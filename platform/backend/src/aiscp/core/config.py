@@ -19,6 +19,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import (
+    AnyHttpUrl,
     Field,
     PrivateAttr,
     SecretStr,
@@ -138,6 +139,10 @@ class Settings(BaseSettings):
     # Quick 261210-0z1: the worker retries a failed automatic PR publish with backoff.
     remediation_auto_publish_max_attempts: Annotated[int, Field(ge=1, le=20)] = 5
     remediation_auto_publish_sweep_seconds: Annotated[int, Field(ge=5, le=3600)] = 60
+    # Quick 261210-1uq: public base URL (a tunnel to this API) that the GitHub Actions push
+    # trigger calls, and whether the worker installs the workflow after the first full scan.
+    public_base_url: AnyHttpUrl | None = None
+    ci_auto_install: bool = True
     remediation_max_changed_lines: Annotated[int, Field(ge=1, le=400)] = 60
     remediation_max_replacement_bytes: Annotated[int, Field(ge=64, le=65536)] = 8192
     remediation_max_file_bytes: Annotated[int, Field(ge=1024, le=2000000)] = 1000000
@@ -256,6 +261,21 @@ class Settings(BaseSettings):
                 or origin.endswith(("?", "#"))
             ):
                 raise ValueError(message)
+        return value
+
+    @field_validator("public_base_url")
+    @classmethod
+    def _check_public_base_url(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        if value is None:
+            return None
+        if (
+            value.username is not None
+            or value.password is not None
+            or value.query is not None
+            or value.fragment is not None
+            or (value.path or "/") != "/"
+        ):
+            raise ValueError("must be of the form scheme://host[:port] with no path or query")
         return value
 
     @field_validator("allowed_hosts", mode="before")
