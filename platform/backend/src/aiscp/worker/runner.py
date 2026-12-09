@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from aiscp.ai.resolve import resolve_ai_runtime
@@ -18,13 +19,15 @@ from aiscp.core.crypto import UndecryptableError
 from aiscp.core.errors import NotFoundError
 from aiscp.core.logging import get_logger
 from aiscp.core.scope import Scope
+from aiscp.findings.models import FindingHistory
 from aiscp.findings.repository import FindingRepository
 from aiscp.gitsource.source import CloneSource, InvalidTokenError
 from aiscp.providers.base import InvalidCloneUrlError
+from aiscp.remediation.service import RemediationService
 from aiscp.repositories.models import Repository
 from aiscp.scanner.types import Deadline, ScanAborted
 from aiscp.scans.lifecycle import ScanLifecycle
-from aiscp.scans.models import ScanFailureCode, ScanMode, ScanState
+from aiscp.scans.models import Scan, ScanFailureCode, ScanMode, ScanState
 from aiscp.scans.outcome import ScanOutcome
 from aiscp.scans.repository import ScanRepository
 from aiscp.settings.models import CredentialKind
@@ -157,11 +160,43 @@ class ScanWorker:
                 lifecycle.cancel(scan)
             elif outcome is not None:
                 lifecycle.complete(scan, outcome)
+                # Quick 261209-aut: in the same transaction, queue fix proposals for findings
+                # that are new/reopened in this scan; the remediation worker picks them up.
+                self._queue_auto_remediations(session, scan)
             elif failure_code is not None:
                 lifecycle.fail(scan, failure_code)
             else:  # pragma: no cover - defensive
                 lifecycle.fail(scan, ScanFailureCode.INTERNAL_ERROR)
             session.commit()
+
+    def _queue_auto_remediations(self, session: Session, scan: Scan) -> None:
+        """Queue fix proposals for findings first seen or reopened by this completed scan.
+
+        History rows for this scan with ``to_status`` open/reopened are exactly the reconcile
+        transitions for new findings (from null) and reopened ones (from fixed/removed);
+        still-open findings write no history and are therefore never re-queued.
+        """
+        finding_ids = list(
+            session.scalars(
+                select(FindingHistory.finding_id)
+                .where(
+                    FindingHistory.scan_id == scan.id,
+                    FindingHistory.to_status.in_(("open", "reopened")),
+                )
+                .distinct()
+            )
+        )
+        if not finding_ids:
+            return
+        queued = RemediationService(session, self._settings).queue_auto_for_findings(
+            scan.organization_id, finding_ids, scan_id=scan.id
+        )
+        _log.info(
+            "remediation.auto.queued",
+            scan_id=str(scan.id),
+            considered=len(finding_ids),
+            queued=queued,
+        )
 
     def _wait_test_hold(
         self,

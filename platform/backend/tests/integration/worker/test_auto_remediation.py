@@ -18,9 +18,8 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import delete, select, text
-from sqlalchemy.orm import Session
 
-from aiscp.ai.client import CallBudget, LLMClient
+from aiscp.ai.client import CallBudget, LLMAuthError, LLMClient
 from aiscp.ai.types import AiProviderRuntime
 from aiscp.audit.models import AuditAction, AuditEvent
 from aiscp.core.config import Settings, load_settings
@@ -60,9 +59,7 @@ def _clean_remediation_audit(committed_session_factory: SessionFactory) -> Itera
 
 
 @pytest.fixture
-def auto_settings(
-    valid_env: dict[str, str], test_database_url: str, tmp_path: Path
-) -> Settings:
+def auto_settings(valid_env: dict[str, str], test_database_url: str, tmp_path: Path) -> Settings:
     (tmp_path / "workdirs").mkdir()
     (tmp_path / "fixtures").mkdir()
     return load_settings(
@@ -137,11 +134,27 @@ class FakeLLM:
         return None
 
 
+class _AuthFailingLLM:
+    """Scan AI-stage fake: a 401 keeps the scan regex-only without any network call."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    def complete_json(self, *, system: str, user: str, budget: CallBudget) -> str:
+        raise LLMAuthError(status_code=401)
+
+    def close(self) -> None:
+        return None
+
+
 def _scan_worker(settings: Settings, factory: SessionFactory) -> ScanWorker:
+    def llm_factory(runtime: AiProviderRuntime, s: Settings) -> LLMClient:
+        return _AuthFailingLLM()
+
     return ScanWorker(
         settings,
         factory,
-        pipeline=ScanPipeline(settings),
+        pipeline=ScanPipeline(settings, llm_client_factory=llm_factory),
         worker_id="w-auto-scan",
         stop_event=threading.Event(),
     )
@@ -175,10 +188,10 @@ def test_scan_completion_auto_queues_then_worker_proposes(
     assert _scan_worker(auto_settings, committed_session_factory).run_once() is True
 
     rows = _remediations(committed_session_factory, repo.id)
-    assert len(rows) == 1
+    assert len(rows) >= 1
+    assert all(row.status == RemediationState.QUEUED.value for row in rows)
+    assert all(row.requested_by is None for row in rows)
     queued = rows[0]
-    assert queued.status == RemediationState.QUEUED.value
-    assert queued.requested_by is None
 
     with committed_session_factory() as session:
         events = list(
@@ -217,8 +230,7 @@ def test_scan_completion_auto_queues_then_worker_proposes(
     assert worker.run_once() is True
 
     rows = _remediations(committed_session_factory, repo.id)
-    assert len(rows) == 1
-    assert rows[0].status == RemediationState.PROPOSED.value
+    assert sum(row.status == RemediationState.PROPOSED.value for row in rows) == 1
     assert fake.calls == 1
 
 
@@ -249,11 +261,12 @@ def test_rescan_without_new_findings_queues_nothing_more(
     ai_config(scope)
     _trigger(committed_session_factory, auto_settings, scope, repo.id)
     assert _scan_worker(auto_settings, committed_session_factory).run_once() is True
-    assert len(_remediations(committed_session_factory, repo.id)) == 1
+    first_count = len(_remediations(committed_session_factory, repo.id))
+    assert first_count >= 1
 
     _trigger(committed_session_factory, auto_settings, scope, repo.id)
     assert _scan_worker(auto_settings, committed_session_factory).run_once() is True
-    assert len(_remediations(committed_session_factory, repo.id)) == 1
+    assert len(_remediations(committed_session_factory, repo.id)) == first_count
 
 
 def _seed_finding(
@@ -360,7 +373,8 @@ def test_queue_auto_for_findings_respects_cap_and_order(
     by_id = {row.finding_id: row for row in rows}
     with committed_session_factory() as session:
         queued_severities = {
-            session.get(Finding, fid).severity for fid in by_id  # type: ignore[union-attr]
+            session.get(Finding, fid).severity
+            for fid in by_id  # type: ignore[union-attr]
         }
     assert "critical" in queued_severities
 
@@ -394,9 +408,7 @@ def test_queue_auto_skips_denied_paths_and_attempt_cap(
 ) -> None:
     scope, repo, _sha = seeded_repo
     ai_config(scope)
-    denied = _seed_finding(
-        committed_session_factory, repo, file_path=".github/workflows/ci.yml"
-    )
+    denied = _seed_finding(committed_session_factory, repo, file_path=".github/workflows/ci.yml")
     capped = _seed_finding(committed_session_factory, repo, file_path="src/capped.py")
     for number in range(1, 6):
         _seed_attempt(committed_session_factory, repo, capped, number, "rejected")

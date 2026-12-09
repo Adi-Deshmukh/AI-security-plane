@@ -130,6 +130,8 @@ class Settings(BaseSettings):
     remediation_context_lines: Annotated[int, Field(ge=5, le=50)] = 20
     remediation_max_finding_span_lines: Annotated[int, Field(ge=1, le=200)] = 40
     remediation_max_attempts_per_finding: Annotated[int, Field(ge=1, le=20)] = 5
+    # Auto-queue ceiling per completed scan (quick 261209-aut); highest severities first.
+    remediation_auto_max_per_scan: Annotated[int, Field(ge=1, le=500)] = 25
     remediation_max_changed_lines: Annotated[int, Field(ge=1, le=400)] = 60
     remediation_max_replacement_bytes: Annotated[int, Field(ge=64, le=65536)] = 8192
     remediation_max_file_bytes: Annotated[int, Field(ge=1024, le=2000000)] = 1000000

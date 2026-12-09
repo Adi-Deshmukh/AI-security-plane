@@ -121,6 +121,17 @@ validation for remediations is deferred: it is **Planned (V2-08)**, not implemen
    `_e2e`. Attempts it produces are labelled `test-fake` / `fake-remediation-1`, never the
    configured provider, and the fake never reads the provider key.
 
+10. **Automatic generation after scans (Implemented, quick task 261209-aut).** When a scan
+    completes, the same finalize transaction queues a proposal attempt for each finding that is
+    new or reopened in that scan — no operator request needed. The queueing is always on but
+    bounded: at most `remediation_auto_max_per_scan` (default 25) per scan, highest severities
+    first, and only when an AI provider and key are configured and the repository token can
+    read the repo. It skips denied paths, findings with an active attempt, findings whose
+    current attempt awaits operator review or was accepted, and findings at the per-finding
+    attempt cap. Auto-queued attempts record `requested_by = null` and an audit metadata
+    `trigger: scan_auto`. The manual request endpoint remains in use for Regenerate; the
+    dashboard no longer offers a manual "Propose fix" action.
+
 ## Alternatives considered
 
 - **Generalizing `JobQueue` over both tables:** Rejected. The two job kinds have different

@@ -112,6 +112,12 @@ def committed_repository(
                     )
                     try:
                         session.execute(delete(AuditEvent).where(or_(*clauses)))
+                        # Auto-remediation (quick 261209-aut) writes remediation.* audit events
+                        # during scan finalize; they target remediation ids, not repo/scan ids,
+                        # so remove them with the rest of this fixture's committed rows.
+                        session.execute(
+                            delete(AuditEvent).where(AuditEvent.action.like("remediation.%"))
+                        )
                     finally:
                         session.execute(
                             text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only")

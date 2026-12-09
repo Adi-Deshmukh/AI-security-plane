@@ -7,7 +7,7 @@ LLM, never decrypts the AI key and never touches git; the remediation worker doe
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
@@ -21,13 +21,14 @@ from aiscp.audit.service import AuditService
 from aiscp.core.config import Settings
 from aiscp.core.errors import ConflictError, NotFoundError
 from aiscp.core.scope import Scope
-from aiscp.findings.models import Finding, FindingStatus
+from aiscp.findings.models import SEVERITY_RANK, Finding, FindingStatus
 from aiscp.remediation.codes import RemediationState
 from aiscp.remediation.lifecycle import RemediationLifecycle
 from aiscp.remediation.models import Remediation
 from aiscp.remediation.repository import RemediationRepository
 from aiscp.remediation.schemas import RemediationListOut, RemediationOut, checks_allow_accept
 from aiscp.repositories.repository import RepositoryRepository
+from aiscp.scanner.files import is_excluded
 from aiscp.settings.models import CredentialKind
 from aiscp.settings.repository import AIProviderConfigRepository, CredentialRepository
 
@@ -79,10 +80,13 @@ class RemediationService:
 
     def _ai_configured(self, scope: Scope) -> bool:
         """Presence check only: the API never decrypts the AI key (the worker does)."""
-        if AIProviderConfigRepository(self._session).get(scope.organization_id) is None:
+        return self._ai_configured_for(scope.organization_id)
+
+    def _ai_configured_for(self, organization_id: uuid.UUID) -> bool:
+        if AIProviderConfigRepository(self._session).get(organization_id) is None:
             return False
         key = CredentialRepository(self._session).get(
-            scope.organization_id, CredentialKind.AI_API_KEY.value
+            organization_id, CredentialKind.AI_API_KEY.value
         )
         return key is not None
 
@@ -161,6 +165,103 @@ class RemediationService:
         )
         self._session.flush()
         return RequestResult(remediation=remediation, created=True)
+
+    # -- automatic queueing after a completed scan (quick 261209-aut) --------------------------
+
+    def queue_auto_for_findings(
+        self,
+        organization_id: uuid.UUID,
+        finding_ids: Sequence[uuid.UUID],
+        *,
+        scan_id: uuid.UUID,
+    ) -> int:
+        """Queue proposals for findings that are new/reopened in a just-completed scan.
+
+        Always-on behaviour with bounded cost: at most ``remediation_auto_max_per_scan``
+        attempts, highest severities first. Every skip (no AI configured, unreadable repo,
+        denied path, active attempt, operator-reviewed current attempt, attempt cap) is silent
+        and returns no row — the scan outcome must never fail because of auto-remediation.
+        Returns the number of attempts queued.
+        """
+        if not finding_ids or not self._ai_configured_for(organization_id):
+            return 0
+        findings = list(
+            self._session.scalars(
+                select(Finding).where(
+                    Finding.id.in_(finding_ids),
+                    Finding.organization_id == organization_id,
+                )
+            )
+        )
+        findings.sort(key=lambda f: (-SEVERITY_RANK.get(f.severity, -1), f.line, str(f.id)))
+        queued = 0
+        for finding in findings[: self._settings.remediation_auto_max_per_scan]:
+            if self._queue_auto_one(finding, scan_id=scan_id) is not None:
+                queued += 1
+        return queued
+
+    def _queue_auto_one(self, finding: Finding, *, scan_id: uuid.UUID) -> Remediation | None:
+        org_id = finding.organization_id
+        locked = self._session.scalar(
+            select(Finding)
+            .where(Finding.id == finding.id, Finding.organization_id == org_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if locked is None or locked.status not in _ELIGIBLE_FINDING_STATUSES:
+            return None
+        repo = self._repos.get(org_id, locked.repository_id)
+        if repo is None or not repo.can_read:
+            return None
+        if is_excluded(locked.file_path, self._settings.remediation_denied_paths):
+            return None
+        if self._repo.find_active(org_id, locked.id) is not None:
+            return None
+        used = self._repo.count_for_finding(org_id, locked.id)
+        if used >= self._settings.remediation_max_attempts_per_finding:
+            return None
+        current = self._repo.find_current(org_id, locked.id)
+        if current is not None and current.status in (
+            RemediationState.PROPOSED.value,
+            RemediationState.ACCEPTED.value,
+        ):
+            # Never override an operator's pending review or recorded approval automatically.
+            return None
+
+        remediation = Remediation(
+            id=uuid.uuid7(),
+            organization_id=org_id,
+            repository_id=locked.repository_id,
+            finding_id=locked.id,
+            attempt_number=used + 1,
+            status=RemediationState.QUEUED.value,
+            commit_sha=locked.commit_sha,
+            file_path=locked.file_path,
+            requested_by=None,
+            max_attempts=self._settings.remediation_max_job_attempts,
+        )
+        try:
+            with self._session.begin_nested():
+                self._repo.add(remediation)
+                self._session.flush()
+        except IntegrityError:
+            return None  # A concurrent request won the single-active-attempt race; skip.
+        self._audit.record(
+            organization_id=org_id,
+            action=AuditAction.REMEDIATION_REQUESTED,
+            actor_user_id=None,
+            target_type="remediation",
+            target_id=str(remediation.id),
+            metadata={
+                "remediation_id": str(remediation.id),
+                "finding_id": str(locked.id),
+                "attempt_number": remediation.attempt_number,
+                "scan_id": str(scan_id),
+                "trigger": "scan_auto",
+            },
+        )
+        self._session.flush()
+        return remediation
 
     # -- operator decisions -------------------------------------------------------------------
 

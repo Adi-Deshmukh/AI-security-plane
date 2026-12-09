@@ -448,6 +448,7 @@ def test_remediation_settings_defaults_and_bounds(
     assert settings.remediation_context_lines == 20
     assert settings.remediation_max_finding_span_lines == 40
     assert settings.remediation_max_attempts_per_finding == 5
+    assert settings.remediation_auto_max_per_scan == 25
     assert settings.remediation_max_changed_lines == 60
     assert settings.remediation_max_replacement_bytes == 8192
     assert settings.remediation_max_file_bytes == 1000000
