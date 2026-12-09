@@ -53,9 +53,7 @@ def test_no_newline_at_end_of_file_marker() -> None:
     original = "a\nb\nc"
     patched = "a\nb\nC"
     diff = build_unified_diff("f.txt", original, patched, max_bytes=MAX)
-    assert diff.endswith(
-        "-c\n\\ No newline at end of file\n+C\n\\ No newline at end of file\n"
-    )
+    assert diff.endswith("-c\n\\ No newline at end of file\n+C\n\\ No newline at end of file\n")
 
 
 def test_adding_final_newline_is_visible() -> None:

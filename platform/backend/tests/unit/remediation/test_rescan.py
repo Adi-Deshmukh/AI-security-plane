@@ -155,9 +155,7 @@ def test_originating_rule_not_applicable_for_unknown_rule() -> None:
 
 def test_originating_rule_not_applicable_when_rule_does_not_cover_file_type() -> None:
     js_only = _rule("T-SEC-JS", "critical", r"AKIA[0-9A-Z]{16}", ext=".js")
-    result = _run(
-        _patch('API_KEY = os.environ["API_KEY"]'), rule_id="T-SEC-JS", rules=(js_only,)
-    )
+    result = _run(_patch('API_KEY = os.environ["API_KEY"]'), rule_id="T-SEC-JS", rules=(js_only,))
     assert _check(result, "originating_rule")["result"] == "not_applicable"
 
 
