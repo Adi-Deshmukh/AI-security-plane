@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: "Phase 3 Plans 03-01..03-11 Tasks 1-2 implemented and automated gates passed (migration head 0004_scans_findings). Blocking checkpoint: 03-11 Task 3 operator verification against a real GitHub repository before closing Phase 3."
-last_updated: "2026-12-09T10:01:50.085Z"
-last_activity: 2026-12-09 -- Phase 4 execution started
+last_updated: "2026-12-09T10:21:45.216Z"
+last_activity: 2026-12-09
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 33
-  completed_plans: 23
+  completed_plans: 24
   percent: 50
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 4 (AI Remediation) — EXECUTING
-Plan: 1 of 10
-Status: Executing Phase 4
-Last activity: 2026-12-09 -- Phase 4 execution started
+Plan: 2 of 10
+Status: Ready to execute
+Last activity: 2026-12-09
 
-Progress: [█████████░] 91%
+Progress: [███████░░░] 73%
 
 ## Performance Metrics
 
@@ -61,6 +61,7 @@ Progress: [█████████░] 91%
 | Phase 01 P07 | 25min | 2 tasks | 8 files |
 | Phase 01 P09 | 45min | 2 tasks | 20 files |
 | Phase 01 P10 | ~75min | 3 of 3 tasks (operator walkthrough approved) | 29 files |
+| Phase 04 P01 | 15min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,9 @@ Recent decisions affecting current work:
 - [Quick 261208-nos]: Alembic revision 0003 is now `0003_repository_token_capability` (repositories.can_write nullable = unknown; connection_status adds `token_invalid`). Phase 3's first migration (03-01) must use the next free revision (0004) with down_revision resolved from `alembic heads`
 - [Quick 261208-nos]: `repositories.can_write` is the token's capability: true only when a classic/OAuth token's X-OAuth-Scopes includes `repo` (or `public_repo` on a public repo) and the user's role can push; NULL (unknown) for fine-grained/App tokens. Phase 5 must verify write access when opening a PR and must not treat NULL as write access
 - [Quick 261208-nos]: GitHub rate limits raise `ProviderRateLimitedError` -> 429 problem (`code=github_rate_limited`, Retry-After when known) and never change stored repository state; stored PATs must be visible ASCII (422 on save, rejected before any request)
+- [Phase 04]: 04-01: Remediation statuses/reason codes/check names are lowercase snake_case in DB and API
+- [Phase 04]: 04-01: RemediationLifecycle is session-free; worker (start/requeue/propose/reject/fail) and operator (accept/dismiss/supersede) methods are separate
+- [Phase 04]: 04-01: Remediation.checks uses JSONB(none_as_null=True) so Python None cannot bypass patch_states_require_diff
 
 ### Pending Todos
 
@@ -137,6 +141,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-08T18:06:00.000Z
+Last session: 2026-12-09T10:20:53.630Z
 Stopped at: Phase 3 Plans 03-01..03-11 Tasks 1-2 implemented and automated gates passed (migration head 0004_scans_findings). Blocking checkpoint: 03-11 Task 3 operator verification against a real GitHub repository before closing Phase 3.
-Resume file: .planning/phases/03-scanning-findings-dashboard/03-11-SUMMARY.md
+Resume file: None
