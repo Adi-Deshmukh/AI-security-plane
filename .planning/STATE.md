@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-06-PLAN.md
-last_updated: "2026-12-09T11:57:22.404Z"
+stopped_at: Completed 04-07-PLAN.md
+last_updated: "2026-12-09T12:12:09.074Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 33
-  completed_plans: 29
+  completed_plans: 30
   percent: 50
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 4 (AI Remediation) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: Ready to execute
 Last activity: 2026-12-09
 
-Progress: [█████████░] 88%
+Progress: [█████████░] 91%
 
 ## Performance Metrics
 
@@ -124,6 +124,7 @@ Recent decisions affecting current work:
 - [Phase 04]: RemediationQueue is a parallel class to JobQueue (worker/queue.py unchanged); is_owned locks finding then remediation, claim/recover use SKIP LOCKED on the remediation row only
 - [Phase 04]: read_finding_blob reads one blob from git objects only; symlink/submodule entries returned without reading; oversize -> SourceTooLarge, git errors -> SourceUnavailable (error_class only logged)
 - [Phase 04-ai-remediation]: 04-06: the remediation worker returns an _Outcome sum type finalized in one fenced path; client construction errors map to provider_error; run_loop evaluates every worker each cycle to avoid starvation
+- [Phase 04-ai-remediation]: 04-07: diff rendering is hand-written (no diff/highlight library) so untrusted diff text stays React text nodes; the static notice overrides Alert's role=alert; unknown reason codes use the documented fallback
 
 ### Pending Todos
 
@@ -152,6 +153,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-09T11:57:01.590Z
-Stopped at: Completed 04-06-PLAN.md
+Last session: 2026-12-09T12:12:09.066Z
+Stopped at: Completed 04-07-PLAN.md
 Resume file: None

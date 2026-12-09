@@ -77,7 +77,7 @@
 - [x] **AI-01**: Operator can request an AI fix proposal for a finding; repository content sent to the model is minimal and redacted
 - [x] **AI-02**: Model output is validated against a strict schema and converted to a patch artifact with provenance (source SHA, model, prompt version, digest)
 - [x] **AI-03**: Patches that escape the repository, touch denied paths, exceed size limits or don't apply cleanly are rejected
-- [ ] **AI-04**: Operator can review the diff and explanation and accept, reject or regenerate
+- [x] **AI-04**: Operator can review the diff and explanation and accept, reject or regenerate
 
 ### Patch Checks
 
@@ -172,7 +172,7 @@
 | AI-01 | Phase 4 | Complete |
 | AI-02 | Phase 4 | Complete |
 | AI-03 | Phase 4 | Complete |
-| AI-04 | Phase 4 | Pending |
+| AI-04 | Phase 4 | Complete |
 | VAL-01 | v2 (V2-08) | Deferred 2026-12-09 |
 | VAL-02 | v2 (V2-08) | Deferred 2026-12-09 |
 | VAL-03 | Phase 4 | Complete |
