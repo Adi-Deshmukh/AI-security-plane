@@ -73,6 +73,7 @@ def test_cli_worker_once_empty_queue_and_logging(
             return False
 
     monkeypatch.setattr(worker_main, "ScanWorker", _EmptyWorker)
+    monkeypatch.setattr(worker_main, "RemediationWorker", _EmptyWorker)
     monkeypatch.setattr(worker_main, "get_engine", lambda _settings: object())
 
     code = main(["worker", "--once"])
@@ -80,7 +81,114 @@ def test_cli_worker_once_empty_queue_and_logging(
     logged = log_buf.getvalue()
     assert "worker.started" in logged
     assert "worker.stopped" in logged
+    assert "remediation_lease_seconds" in logged
+    assert "remediation_timeout_seconds" in logged
     assert valid_env["AISCP_DATABASE_URL"] not in logged
+
+
+class _ScriptedWorker:
+    """Records every run_once call and can stop the loop after a set number of calls."""
+
+    def __init__(
+        self,
+        name: str,
+        script: list[bool],
+        events: list[str],
+        *,
+        stop_event: threading.Event | None = None,
+        stop_after: int | None = None,
+    ) -> None:
+        self.name = name
+        self.script = script
+        self.events = events
+        self.stop_event = stop_event
+        self.stop_after = stop_after
+        self.calls = 0
+
+    def run_once(self) -> bool:
+        self.events.append(self.name)
+        self.calls += 1
+        if self.stop_event is not None and self.calls == self.stop_after:
+            self.stop_event.set()
+        return self.script[(self.calls - 1) % len(self.script)]
+
+
+def test_run_loop_alternates_and_waits_only_when_idle() -> None:
+    events: list[str] = []
+    waits: list[float] = []
+    stop_event = threading.Event()
+    stop_event.wait = lambda timeout: waits.append(timeout)  # type: ignore[method-assign]
+    scan = _ScriptedWorker("scan", [False, True, False], events)
+    remediation = _ScriptedWorker(
+        "remediation",
+        [False, False, True],
+        events,
+        stop_event=stop_event,
+        stop_after=3,
+    )
+
+    worker_main.run_loop(
+        [scan, remediation], stop_event=stop_event, poll_interval=0.25
+    )
+
+    assert events == ["scan", "remediation"] * 3
+    assert waits == [0.25]
+
+
+def test_run_loop_does_not_starve_remediation_when_scans_are_busy() -> None:
+    events: list[str] = []
+    stop_event = threading.Event()
+    scan = _ScriptedWorker("scan", [True], events)
+    remediation = _ScriptedWorker(
+        "remediation", [True], events, stop_event=stop_event, stop_after=4
+    )
+
+    worker_main.run_loop([scan, remediation], stop_event=stop_event, poll_interval=0.01)
+
+    assert remediation.calls == 4
+    assert scan.calls == 4
+
+
+def test_run_loop_does_not_starve_scans_when_remediations_are_busy() -> None:
+    events: list[str] = []
+    stop_event = threading.Event()
+    remediation = _ScriptedWorker("remediation", [True], events)
+    scan = _ScriptedWorker("scan", [True], events, stop_event=stop_event, stop_after=4)
+
+    worker_main.run_loop([remediation, scan], stop_event=stop_event, poll_interval=0.01)
+
+    assert scan.calls == 4
+    assert remediation.calls == 4
+
+
+def test_cli_worker_once_runs_both_workers_exactly_once(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    class _ScanWorker:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def run_once(self) -> bool:
+            calls.append("scan")
+            return False
+
+    class _RemediationWorker:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def run_once(self) -> bool:
+            calls.append("remediation")
+            return False
+
+    monkeypatch.setattr(worker_main, "check_migrations", lambda _engine: "ok")
+    monkeypatch.setattr(worker_main, "get_engine", lambda _settings: object())
+    monkeypatch.setattr(worker_main, "ScanWorker", _ScanWorker)
+    monkeypatch.setattr(worker_main, "RemediationWorker", _RemediationWorker)
+
+    assert main(["worker", "--once"]) == 0
+    assert calls == ["scan", "remediation"]
 
 
 def test_web_app_import_graph_does_not_import_worker() -> None:
