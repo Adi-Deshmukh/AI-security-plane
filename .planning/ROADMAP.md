@@ -2,7 +2,7 @@
 
 ## Overview
 
-The MVP moves in dependency order from a secure foundation to the full detection-to-PR path. Phase 1 builds the foundation that every later phase relies on: configuration, logging, errors, health, single-user auth, encrypted settings and the Next.js shell. Retrofitting these trust boundaries later would be expensive. Phase 2 connects GitHub repositories and sets up the deterministic, Postgres-backed pipeline and worker core. Phase 3 adds full and incremental scanning and the findings dashboard. Phase 4 adds AI fix proposals and their independent validation in disposable Docker containers. Phase 5 publishes validated, human-approved remediations as draft pull requests. Merging stays a manual action on GitHub.
+The MVP moves in dependency order from a secure foundation to the full detection-to-PR path. Phase 1 builds the foundation that every later phase relies on: configuration, logging, errors, health, single-user auth, encrypted settings and the Next.js shell. Retrofitting these trust boundaries later would be expensive. Phase 2 connects GitHub repositories and sets up the deterministic, Postgres-backed pipeline and worker core. Phase 3 adds full and incremental scanning and the findings dashboard. Phase 4 adds AI fix proposals guarded by deterministic patch checks and a static re-scan (the Docker sandbox is deferred to v2, operator decision 2026-12-09). Phase 6 adds opt-in GitHub Actions diff scanning. Phase 5 publishes validated, human-approved remediations as draft pull requests. Merging stays a manual action on GitHub.
 
 ## Phases
 
