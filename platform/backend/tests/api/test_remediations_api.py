@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from aiscp.audit.models import AuditAction, AuditEvent
-from aiscp.findings.models import Finding
+from aiscp.findings.models import Finding, FindingHistory
 from aiscp.identity.models import Organization
 from aiscp.remediation.codes import CHECKS_SCHEMA_VERSION, VALIDATION_NOTICE
 from aiscp.remediation.models import Remediation
@@ -431,3 +431,135 @@ def test_get_single_remediation_and_unknown_schema_version(
     assert body["checks"] == []
     assert body["accept_allowed"] is False
     assert ai_client.get(f"/api/v1/remediations/{uuid.uuid7()}").status_code == 404
+
+
+# -- accept / dismiss ---------------------------------------------------------------------
+
+
+def _decide(client: TestClient, remediation_id: uuid.UUID, action: str) -> Any:
+    return client.post(f"/api/v1/remediations/{remediation_id}/{action}")
+
+
+def _history_count(db: Session, finding_id: uuid.UUID) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FindingHistory)
+            .where(FindingHistory.finding_id == finding_id)
+        )
+        or 0
+    )
+
+
+def test_accept_proposed_attempt_keeps_finding_open(
+    ai_client: TestClient, db_session: Session, finding: Finding
+) -> None:
+    proposed = _seed_attempt(db_session, finding, 1, "proposed")
+    history_before = _history_count(db_session, finding.id)
+
+    response = _decide(ai_client, proposed.id, "accept")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "accepted"
+    assert body["decided_at"] is not None
+    assert body["accept_allowed"] is False
+
+    db_session.refresh(finding)
+    assert finding.status == "open"
+    assert _history_count(db_session, finding.id) == history_before
+    events = _audit(db_session, AuditAction.REMEDIATION_ACCEPTED)
+    assert len(events) == 1
+    assert events[0].metadata_ == {
+        "remediation_id": str(proposed.id),
+        "finding_id": str(finding.id),
+        "attempt_number": 1,
+        "diff_sha256": "d" * 64,
+    }
+    assert events[0].actor_user_id is not None
+    assert events[0].request_id
+
+    # A decided attempt cannot be decided again.
+    assert _decide(ai_client, proposed.id, "accept").status_code == 409
+    assert _decide(ai_client, proposed.id, "dismiss").status_code == 409
+
+
+def test_accept_with_failed_check_is_409_but_dismiss_works(
+    ai_client: TestClient, db_session: Session, finding: Finding
+) -> None:
+    proposed = _seed_attempt(db_session, finding, 1, "proposed", failed_check=True)
+    assert _decide(ai_client, proposed.id, "accept").status_code == 409
+    db_session.refresh(proposed)
+    assert proposed.status == "proposed"
+    assert _audit(db_session, AuditAction.REMEDIATION_ACCEPTED) == []
+
+    response = _decide(ai_client, proposed.id, "dismiss")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "dismissed"
+    assert response.json()["decided_at"] is not None
+    events = _audit(db_session, AuditAction.REMEDIATION_DISMISSED)
+    assert len(events) == 1
+    assert events[0].metadata_["remediation_id"] == str(proposed.id)
+    assert events[0].metadata_["diff_sha256"] == "d" * 64
+    db_session.refresh(finding)
+    assert finding.status == "open"
+
+
+def test_accept_with_unknown_checks_version_is_409(
+    ai_client: TestClient, db_session: Session, finding: Finding
+) -> None:
+    proposed = _seed_attempt(db_session, finding, 1, "proposed", checks_version=99)
+    assert _decide(ai_client, proposed.id, "accept").status_code == 409
+
+
+@pytest.mark.parametrize(
+    "status", ["queued", "running", "rejected", "failed", "dismissed", "superseded", "accepted"]
+)
+def test_accept_and_dismiss_on_non_proposed_is_409(
+    ai_client: TestClient, db_session: Session, finding: Finding, status: str
+) -> None:
+    attempt = _seed_attempt(db_session, finding, 1, status)
+    assert _decide(ai_client, attempt.id, "accept").status_code == 409
+    assert _decide(ai_client, attempt.id, "dismiss").status_code == 409
+    db_session.refresh(attempt)
+    assert attempt.status == status
+
+
+def test_accept_on_non_current_proposed_attempt_is_409(
+    ai_client: TestClient, db_session: Session, finding: Finding
+) -> None:
+    stale = _seed_attempt(db_session, finding, 1, "proposed")
+    _seed_attempt(db_session, finding, 2, "failed")
+    assert _decide(ai_client, stale.id, "accept").status_code == 409
+    db_session.refresh(stale)
+    assert stale.status == "proposed"
+
+
+def test_regenerate_then_accept_superseded_is_409(
+    ai_client: TestClient, db_session: Session, finding: Finding
+) -> None:
+    proposed = _seed_attempt(db_session, finding, 1, "proposed")
+    assert ai_client.post(_rem_url(finding.id)).status_code == 201
+    assert _decide(ai_client, proposed.id, "accept").status_code == 409
+    assert _decide(ai_client, proposed.id, "dismiss").status_code == 409
+
+
+def test_decisions_are_tenant_scoped_and_csrf_protected(
+    app: Any, ai_client: TestClient, db_session: Session, finding: Finding
+) -> None:
+    other_org = _seed_org(db_session, "OtherDecide")
+    other_repo = _seed_repo(db_session, other_org, 7404)
+    other_attempt = _seed_attempt(db_session, _seed_finding(db_session, other_repo), 1, "proposed")
+    assert _decide(ai_client, other_attempt.id, "accept").status_code == 404
+    assert _decide(ai_client, other_attempt.id, "dismiss").status_code == 404
+    assert _decide(ai_client, uuid.uuid7(), "accept").status_code == 404
+    db_session.refresh(other_attempt)
+    assert other_attempt.status == "proposed"
+
+    mine = _seed_attempt(db_session, finding, 1, "proposed")
+    token = ai_client.headers.pop(CSRF_HEADER)
+    assert _decide(ai_client, mine.id, "accept").status_code == 403
+    assert _decide(ai_client, mine.id, "dismiss").status_code == 403
+    ai_client.headers[CSRF_HEADER] = token
+    assert _decide(make_client(app), mine.id, "accept").status_code == 401
+    db_session.refresh(mine)
+    assert mine.status == "proposed"
