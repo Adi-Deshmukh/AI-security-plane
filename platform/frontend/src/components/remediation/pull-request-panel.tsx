@@ -28,6 +28,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   pullRequestErrorMessage,
+  useClosePullRequest,
   useCreatePullRequest,
   useMergePullRequest,
   usePullRequest,
@@ -104,10 +105,11 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
   const create = useCreatePullRequest(remediationId);
   const merge = useMergePullRequest(remediationId);
   const refresh = useRefreshPullRequest(remediationId);
+  const close = useClosePullRequest(remediationId);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refreshedOnce = useRef(false);
-  const pending = create.isPending || merge.isPending || refresh.isPending;
+  const pending = create.isPending || merge.isPending || refresh.isPending || close.isPending;
 
   const pr = query.data ?? null;
 
@@ -141,7 +143,7 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
     });
   };
 
-  const createButton = (label: string) => (
+  const createButton = (label: string, variant: "default" | "outline" = "default") => (
     <ConfirmDialog
       title="Create a pull request?"
       description={
@@ -161,7 +163,7 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
         )
       }
       trigger={
-        <Button type="button" size="sm" className="h-8" disabled={pending}>
+        <Button type="button" variant={variant} size="sm" className="h-8" disabled={pending}>
           <GitPullRequest aria-hidden="true" className="size-3.5" /> {label}
         </Button>
       }
@@ -180,10 +182,11 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
     if (pr === null) {
       return (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
-            Accepted. Create a pull request to put this fix in the code base.
+          <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            Accepted. The platform is opening the pull request automatically.
           </p>
-          {createButton("Create pull request")}
+          {createButton("Open now", "outline")}
         </div>
       );
     }
@@ -213,9 +216,9 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <span className="inline-flex items-center gap-2 text-sm">
             <GitPullRequestClosed aria-hidden="true" className="size-4 text-muted-foreground" />
-            <PrLink pr={pr} /> was closed without merging.
+            <PrLink pr={pr} /> was closed without merging. The platform won&apos;t reopen it.
           </span>
-          {createButton("Create new pull request")}
+          {createButton("Create new pull request", "outline")}
         </div>
       );
     }
@@ -246,6 +249,32 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
             )}{" "}
             Refresh status
           </Button>
+          <ConfirmDialog
+            title={`Close pull request #${pr.pr_number} without merging?`}
+            description={
+              `This closes the pull request on GitHub and deletes ${pr.branch_name}. ` +
+              "The finding stays open and the platform won't open this fix again."
+            }
+            confirmLabel="Close pull request"
+            pendingLabel="Closing…"
+            pending={close.isPending}
+            onConfirm={(done) =>
+              run(
+                close,
+                "close the pull request",
+                (d) =>
+                  d.status === "merged"
+                    ? `Pull request #${d.pr_number} was already merged on GitHub.`
+                    : `Pull request #${d.pr_number} closed.`,
+                done,
+              )
+            }
+            trigger={
+              <Button type="button" variant="outline" size="sm" className="h-8" disabled={pending}>
+                <GitPullRequestClosed aria-hidden="true" className="size-3.5" /> Close
+              </Button>
+            }
+          />
           <ConfirmDialog
             title={`Merge pull request #${pr.pr_number}?`}
             description={

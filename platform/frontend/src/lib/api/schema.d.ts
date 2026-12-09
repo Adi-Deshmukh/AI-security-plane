@@ -329,6 +329,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/remediations/{remediation_id}/pull-request/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Pull Request
+         * @description Operator's "do not merge" decision: close the PR and delete its branch.
+         *
+         *     The platform never reopens it. A PR found already merged on GitHub is recorded as merged.
+         */
+        post: operations["close_pull_request_api_v1_remediations__remediation_id__pull_request_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/remediations/{remediation_id}/pull-request/merge": {
         parameters: {
             query?: never;
@@ -2210,6 +2232,37 @@ export interface operations {
         };
     };
     create_pull_request_api_v1_remediations__remediation_id__pull_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remediation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_pull_request_api_v1_remediations__remediation_id__pull_request_close_post: {
         parameters: {
             query?: never;
             header?: never;

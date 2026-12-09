@@ -3843,6 +3843,50 @@
         ]
       }
     },
+    "/api/v1/remediations/{remediation_id}/pull-request/close": {
+      "post": {
+        "description": "Operator's \"do not merge\" decision: close the PR and delete its branch.\n\nThe platform never reopens it. A PR found already merged on GitHub is recorded as merged.",
+        "operationId": "close_pull_request_api_v1_remediations__remediation_id__pull_request_close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "remediation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remediation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Pull Request",
+        "tags": [
+          "remediations"
+        ]
+      }
+    },
     "/api/v1/remediations/{remediation_id}/pull-request/merge": {
       "post": {
         "description": "Operator-initiated merge: verifies the head, merges, then deletes the branch.",

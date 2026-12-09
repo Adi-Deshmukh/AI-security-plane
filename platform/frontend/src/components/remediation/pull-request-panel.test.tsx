@@ -45,6 +45,7 @@ interface FakeOptions {
   initial?: PullRequestOut | null;
   merge?: PullRequestOut | { error: number; detail: string };
   refresh?: PullRequestOut;
+  close?: PullRequestOut;
 }
 
 function fakePrApi(options: FakeOptions = {}) {
@@ -72,6 +73,10 @@ function fakePrApi(options: FakeOptions = {}) {
       current = result;
       return jsonResponse(current);
     }
+    if (method === "POST" && path === `${base}/close`) {
+      current = options.close ?? samplePr({ status: "closed", branch_deleted: true });
+      return jsonResponse(current);
+    }
     throw new Error(`unexpected ${method} ${path}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -88,10 +93,13 @@ beforeEach(() => {
 });
 
 describe("PullRequestPanel", () => {
-  it("creates a pull request through the confirmation dialog", async () => {
+  it("says the platform opens the PR automatically and offers Open now as a fallback", async () => {
     const api = fakePrApi();
     renderPanel();
-    await userEvent.click(await screen.findByRole("button", { name: "Create pull request" }));
+    expect(
+      await screen.findByText(/The platform is opening the pull request automatically/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Open now" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(
       within(dialog).getByText(/commits only this reviewed patch at the scanned location/),
@@ -180,5 +188,30 @@ describe("PullRequestPanel", () => {
     renderPanel();
     expect(await screen.findByText(/was closed without merging/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create new pull request" })).toBeInTheDocument();
+  });
+
+  it("closes an open PR without merging after confirmation", async () => {
+    const api = fakePrApi({ initial: samplePr() });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Close pull request #12 without merging?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/won't open this fix again/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close pull request" }));
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Pull request #12 closed."));
+    expect(await screen.findByText(/was closed without merging/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(api.calls).toContain(`POST /api/v1/remediations/${REM_ID}/pull-request/close`);
+  });
+
+  it("cancelling the close dialog leaves the PR open", async () => {
+    const api = fakePrApi({ initial: samplePr() });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Merge" })).toBeInTheDocument();
+    expect(api.calls).not.toContain(`POST /api/v1/remediations/${REM_ID}/pull-request/close`);
   });
 });

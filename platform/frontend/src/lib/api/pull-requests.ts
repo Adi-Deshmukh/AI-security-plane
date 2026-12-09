@@ -29,6 +29,8 @@ export function usePullRequest(remediationId: string) {
       }
     },
     enabled: Boolean(remediationId),
+    // No PR yet: the worker opens it automatically (quick 261210-0z1), so keep checking.
+    refetchInterval: (query) => (query.state.data === null ? 10_000 : false),
   });
 }
 
@@ -37,7 +39,8 @@ function usePullRequestMutation(
   path:
     | "/api/v1/remediations/{remediation_id}/pull-request"
     | "/api/v1/remediations/{remediation_id}/pull-request/merge"
-    | "/api/v1/remediations/{remediation_id}/pull-request/refresh",
+    | "/api/v1/remediations/{remediation_id}/pull-request/refresh"
+    | "/api/v1/remediations/{remediation_id}/pull-request/close",
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -70,6 +73,14 @@ export function useRefreshPullRequest(remediationId: string) {
   return usePullRequestMutation(
     remediationId,
     "/api/v1/remediations/{remediation_id}/pull-request/refresh",
+  );
+}
+
+/** The operator's "do not merge" decision (quick 261210-0z1); the platform never reopens it. */
+export function useClosePullRequest(remediationId: string) {
+  return usePullRequestMutation(
+    remediationId,
+    "/api/v1/remediations/{remediation_id}/pull-request/close",
   );
 }
 

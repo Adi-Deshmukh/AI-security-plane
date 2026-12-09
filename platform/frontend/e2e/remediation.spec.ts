@@ -157,7 +157,7 @@ test("scan completion auto-generates a proposal; operator reviews and accepts it
     await expect(page.getByText("Accepted", { exact: true }).first()).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByText(/Create a pull request to put this fix in the code base\./)).toBeVisible();
+    await expect(page.getByText(/The platform is opening the pull request automatically\./)).toBeVisible();
     // Acceptance records a review decision only: the finding itself is unchanged.
     await expect(page.getByText("Open", { exact: true }).first()).toBeVisible();
     expect(await page.content()).not.toContain(FIXTURE_CANARY);

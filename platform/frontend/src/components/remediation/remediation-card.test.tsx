@@ -196,9 +196,9 @@ describe("RemediationCard", () => {
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Fix accepted."));
     expect(
-      await screen.findByText(/Create a pull request to put this fix in the code base\./),
+      await screen.findByText(/The platform is opening the pull request automatically\./),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Create pull request" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open now" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Regenerate fix" })).toBeNull();
   });
 
