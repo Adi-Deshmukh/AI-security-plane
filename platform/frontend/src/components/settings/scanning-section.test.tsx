@@ -31,9 +31,15 @@ describe("ScanningSection", () => {
     renderWithClient(<SettingsView />);
     const card = await scanningCard();
     expect(card.getByRole("combobox", { name: "Minimum severity" })).toHaveTextContent("Low");
-    for (const name of ["SAST", "Secrets", "Dependencies"]) {
+    for (const name of ["Code analysis (AI + pattern rules)", "Secrets", "Dependencies"]) {
       expect(card.getByRole("checkbox", { name })).toBeChecked();
     }
+    expect(card.getByText("(No dependency rules yet)")).toBeInTheDocument();
+    // Quick task 261209-0o7: the SAST category also switches AI analysis on or off.
+    expect(
+      card.getByText("(Controls AI analysis and regex code-pattern rules)"),
+    ).toBeInTheDocument();
+    expect(card.queryByText("SAST")).toBeNull();
     const size = card.getByLabelText("Max file size (KB)");
     expect(size).toHaveValue(1024);
     expect(size).toHaveClass("tabular-nums");
@@ -44,7 +50,7 @@ describe("ScanningSection", () => {
     const api = fakeSettingsApi();
     renderWithClient(<SettingsView />);
     const card = await scanningCard();
-    for (const name of ["SAST", "Secrets", "Dependencies"]) {
+    for (const name of ["Code analysis (AI + pattern rules)", "Secrets", "Dependencies"]) {
       await userEvent.click(card.getByRole("checkbox", { name }));
     }
     await userEvent.click(card.getByRole("button", { name: "Save scanning preferences" }));

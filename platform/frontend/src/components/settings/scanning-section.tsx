@@ -128,6 +128,9 @@ export function ScanningSection({ data }: { data: SettingsOverview["scanning"] }
               <span id={`scan-cat-${c.value}`} className="text-sm leading-5">
                 {c.label}
               </span>
+              {c.helper ? (
+                <span className="text-xs leading-4 text-muted-foreground">({c.helper})</span>
+              ) : null}
             </div>
           ))}
         </div>

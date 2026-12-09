@@ -12,7 +12,13 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 API_PATH_PREFIX: Final = "/api/"
-NO_STORE_PREFIXES: Final = ("/api/v1/auth", "/api/v1/settings", "/api/v1/repositories")
+NO_STORE_PREFIXES: Final = (
+    "/api/v1/auth",
+    "/api/v1/settings",
+    "/api/v1/repositories",
+    "/api/v1/scans",
+    "/api/v1/findings",
+)
 
 
 def is_no_store_path(path: str) -> bool:

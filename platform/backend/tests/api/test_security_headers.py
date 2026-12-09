@@ -70,7 +70,19 @@ def test_origin_rejection_of_auth_route_is_not_cacheable(client: TestClient) -> 
 
 
 @pytest.mark.parametrize(
-    "path", ["/api/v1/auth/me", "/api/v1/auth/csrf", "/api/v1/settings", "/api/v1/settings/ai"]
+    "path",
+    [
+        "/api/v1/auth/me",
+        "/api/v1/auth/csrf",
+        "/api/v1/settings",
+        "/api/v1/settings/ai",
+        "/api/v1/scans/01970000-0000-7000-8000-000000000001",
+        "/api/v1/scans/01970000-0000-7000-8000-000000000001/report",
+        "/api/v1/repositories/01970000-0000-7000-8000-000000000001/scans",
+        "/api/v1/findings",
+        "/api/v1/findings/summary",
+        "/api/v1/findings/01970000-0000-7000-8000-000000000001",
+    ],
 )
 def test_auth_and_settings_responses_are_not_cacheable(client: TestClient, path: str) -> None:
     response = client.get(path)

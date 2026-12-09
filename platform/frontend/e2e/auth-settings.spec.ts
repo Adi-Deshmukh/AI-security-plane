@@ -53,6 +53,9 @@ function captureResponses(page: Page) {
   });
 
   return {
+    async flush() {
+      await Promise.all(pending);
+    },
     async settle() {
       await Promise.all(pending);
       return { bodies, unreadable };
@@ -83,6 +86,18 @@ function configRow(page: Page, label: string) {
   return page.locator("[data-config-row]").filter({ hasText: label });
 }
 
+async function waitForDashboardSettled(page: Page) {
+  await expect(configRow(page, "GitHub token")).toBeVisible();
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(page.getByText(/No repositories yet|e2e-owner\/vulnerable-app/)).toBeVisible();
+  await expect(page.getByText(/No open findings|\d+ open/).first()).toBeVisible();
+}
+
+async function waitForSettingsSettled(page: Page) {
+  await expect(page.getByLabel("Personal access token")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save scanning preferences" })).toBeVisible();
+}
+
 test("login, settings round trip with DOM canary, logout and lockout", async ({ page }) => {
   const responses = captureResponses(page);
 
@@ -108,13 +123,18 @@ test("login, settings round trip with DOM canary, logout and lockout", async ({ 
   expect(session?.sameSite).toBe("Lax");
 
   // --- Refresh keeps the session ----------------------------------------------------------
+  await waitForDashboardSettled(page);
+  await responses.flush();
   await page.reload();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  await waitForDashboardSettled(page);
+  await responses.flush();
 
   // --- Settings: save canary GitHub token ---------------------------------------------------
   await page.getByRole("link", { name: /^Settings/ }).click();
   await expect(page).toHaveURL(/\/settings$/);
+  await waitForSettingsSettled(page);
   const tokenInput = page.getByLabel("Personal access token");
   await tokenInput.fill(GITHUB_CANARY);
   await page.getByRole("button", { name: "Save token" }).click();
@@ -133,10 +153,14 @@ test("login, settings round trip with DOM canary, logout and lockout", async ({ 
   await expect(keyInput).toHaveValue("");
 
   // --- Canary must not appear in the DOM after a reload -------------------------------------
+  await waitForSettingsSettled(page);
+  await responses.flush();
   await page.reload();
   await expect(page.getByRole("button", { name: "Replace token" })).toBeVisible();
+  await waitForSettingsSettled(page);
   await expect(page.getByLabel("Personal access token")).toHaveValue("");
   await expect(page.getByLabel("API key")).toHaveValue("");
+  await responses.flush();
   expectNoCanary(await page.content(), "settings page DOM");
   const storage = await page.evaluate(() =>
     JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }),
@@ -151,6 +175,9 @@ test("login, settings round trip with DOM canary, logout and lockout", async ({ 
     await expect(configRow(page, row).getByText("Not configured", { exact: true })).toHaveCount(0);
   }
   await expect(configRow(page, "AI provider")).toContainText("claude-e2e-model");
+  await expect(page.getByRole("heading", { name: "Open findings", exact: true })).toBeVisible();
+  await waitForDashboardSettled(page);
+  await responses.flush();
   expectNoCanary(await page.content(), "dashboard DOM");
 
   // --- Remove the token via the alert dialog ------------------------------------------------
@@ -163,6 +190,16 @@ test("login, settings round trip with DOM canary, logout and lockout", async ({ 
   await dialog.getByRole("button", { name: "Remove token" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Save token" })).toBeVisible();
+
+  // --- Remove the canary AI key too (quick task 261209-0o7) ----------------------------------
+  // Scans now call the configured AI provider. Leaving the canary key stored would make the later
+  // scans-findings spec send fixture code to a real provider with a fake key.
+  const ai = page.locator("#ai");
+  await ai.getByRole("button", { name: "Remove", exact: true }).click();
+  const aiDialog = page.getByRole("alertdialog");
+  await expect(aiDialog).toBeVisible();
+  await aiDialog.getByRole("button", { name: "Remove key" }).click();
+  await expect(aiDialog).toBeHidden();
 
   // --- Every response body seen so far is canary-free -----------------------------------------
   const { bodies, unreadable } = await responses.settle();

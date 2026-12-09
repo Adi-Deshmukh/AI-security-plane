@@ -17,7 +17,7 @@ ProviderName = Literal["github"]
 ConnectionStatusName = Literal[
     "connected", "access_denied", "not_found", "token_missing", "token_invalid", "error"
 ]
-ScanStatusName = Literal["not_scanned"]
+ScanStatusName = Literal["not_scanned", "pending", "running", "completed", "failed", "cancelled"]
 TokenTypeName = Literal["classic", "fine_grained", "oauth", "unknown"]
 TokenStatusName = Literal["valid", "invalid", "not_configured", "undecryptable", "unreachable"]
 
@@ -135,6 +135,8 @@ class RepositoryOut(BaseModel):
     last_scan_status: ScanStatusName
     last_scanned_at: datetime | None = None
     last_scanned_sha: str | None = None
+    # ai_status of the latest completed scan (quick task 261209-0o7); null otherwise.
+    last_scan_ai_status: str | None = None
     last_synced_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

@@ -54,23 +54,23 @@
 
 ### Pipeline & Workers
 
-- [ ] **PIPE-01**: Long-running work (fetch, scan, AI, validation, publishing) runs in worker processes, never in the API process
-- [ ] **PIPE-02**: Every pipeline has persistent state, defined transitions, timestamps, failure reasons, retry counts and timeouts
-- [ ] **PIPE-03**: Duplicate triggers for the same project/commit/pipeline type do not create duplicate work
+- [x] **PIPE-01**: Long-running work (fetch, scan, AI, validation, publishing) runs in worker processes, never in the API process
+- [x] **PIPE-02**: Every pipeline has persistent state, defined transitions, timestamps, failure reasons, retry counts and timeouts
+- [x] **PIPE-03**: Duplicate triggers for the same project/commit/pipeline type do not create duplicate work
 - [ ] **PIPE-04**: Operator can view pipeline stages and logs (redacted), with live updates
 
 ### Scanning
 
-- [ ] **SCAN-01**: Operator can run a full (baseline) scan of a project's default branch pinned to an exact commit SHA
-- [ ] **SCAN-02**: Operator can run an incremental scan covering commits since the last scanned SHA (falls back to full scan when history diverged)
-- [ ] **SCAN-03**: Scan outcomes distinguish completed, completed-with-errors, failed and cancelled; a crashed scanner is never shown as "0 findings"
-- [ ] **SCAN-04**: Findings are normalized with stable fingerprints that survive line shifts; secret values are never stored in findings
+- [x] **SCAN-01**: Operator can run a full (baseline) scan of a project's default branch pinned to an exact commit SHA
+- [x] **SCAN-02**: Operator can run an incremental scan covering commits since the last scanned SHA (falls back to full scan when history diverged)
+- [x] **SCAN-03**: Scan outcomes distinguish completed, completed-with-errors, failed and cancelled; a crashed scanner is never shown as "0 findings"
+- [x] **SCAN-04**: Findings are normalized with stable fingerprints that survive line shifts; secret values are never stored in findings
 
 ### Findings Dashboard
 
-- [ ] **FIND-01**: Operator can browse findings across projects with filters (project, severity, status, scanner, new-in-scan)
-- [ ] **FIND-02**: Operator can open a finding to see location, rule, evidence (redacted) and history
-- [ ] **FIND-03**: Finding lifecycle: Open, Fixed, Ignored (reason required), Reopened, Removed; only humans change Ignored status
+- [x] **FIND-01**: Operator can browse findings across projects with filters (project, severity, status, scanner, new-in-scan)
+- [x] **FIND-02**: Operator can open a finding to see location, rule, evidence (redacted) and history
+- [x] **FIND-03**: Finding lifecycle: Open, Fixed, Ignored (reason required), Reopened, Removed; only humans change Ignored status
 
 ### AI Remediation
 
@@ -150,17 +150,17 @@
 | REPO-02 | Phase 2 | Complete |
 | REPO-03 | Phase 2 | Complete |
 | REPO-04 | Phase 2 | Complete |
-| PIPE-01 | Phase 2 | Pending |
-| PIPE-02 | Phase 2 | Pending |
-| PIPE-03 | Phase 2 | Pending |
+| PIPE-01 | Phase 2 | Implemented for scans (Phase 3 PostgreSQL worker, ADR 0006) |
+| PIPE-02 | Phase 2 | Implemented for scans (03-01, 03-05, 03-08) |
+| PIPE-03 | Phase 2 | Implemented for scans (03-01 partial unique index, 03-05) |
 | PIPE-04 | Phase 2 | Pending |
-| SCAN-01 | Phase 3 | Pending |
-| SCAN-02 | Phase 3 | Pending |
-| SCAN-03 | Phase 3 | Pending (fully planned incl. cancellation, operator decision 2026-12-08: 03-01, 03-05, 03-07, 03-08, 03-09, 03-11) |
-| SCAN-04 | Phase 3 | Pending |
-| FIND-01 | Phase 3 | Pending |
-| FIND-02 | Phase 3 | Pending |
-| FIND-03 | Phase 3 | Pending |
+| SCAN-01 | Phase 3 | Implemented (03-01..03-11; awaiting Task 3 operator check) |
+| SCAN-02 | Phase 3 | Implemented (03-03, 03-06, 03-09, 03-11) |
+| SCAN-03 | Phase 3 | Implemented (incl. cancellation 03-05, 03-07, 03-08, 03-09, 03-11) |
+| SCAN-04 | Phase 3 | Implemented (03-02, 03-04, 03-05, 03-07, 03-10, 03-11) |
+| FIND-01 | Phase 3 | Implemented (03-07, 03-10, 03-11) |
+| FIND-02 | Phase 3 | Implemented (03-07, 03-10, 03-11) |
+| FIND-03 | Phase 3 | Implemented (03-05, 03-07, 03-10, 03-11) |
 | AI-01 | Phase 4 | Pending |
 | AI-02 | Phase 4 | Pending |
 | AI-03 | Phase 4 | Pending |

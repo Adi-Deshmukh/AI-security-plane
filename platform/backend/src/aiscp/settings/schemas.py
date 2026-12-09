@@ -75,9 +75,9 @@ _NUMERIC_LABEL = re.compile(r"^(?:0x[0-9a-f]*|[0-9]+)$")
 def _check_base_url_host(host: str) -> None:
     """Reject IP-literal hosts outside loopback/global unicast, and obfuscated numeric hosts.
 
-    This only inspects the literal host. A hostname that *resolves* to a private, link-local or
-    metadata address is not caught here: TODO(outbound AI client) re-check every resolved address
-    (and every redirect) at connect time before the decrypted key is sent (review BE-WR-03).
+    This only inspects the literal host. The resolved-address check lives in the outbound AI
+    client: ``aiscp.ai.client.check_resolved_host`` resolves the host before every request and
+    refuses non-public addresses, and redirects are never followed (review BE-WR-03, WR-04).
     """
     literal = host.removesuffix(".")
     try:

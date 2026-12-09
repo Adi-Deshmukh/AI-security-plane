@@ -29,6 +29,13 @@ class AuditAction(StrEnum):
     REPOSITORY_ADDED = "repository.added"
     REPOSITORY_SYNCED = "repository.synced"
     REPOSITORY_REMOVED = "repository.removed"
+    SCAN_TRIGGERED = "scan.triggered"
+    SCAN_COMPLETED = "scan.completed"
+    SCAN_FAILED = "scan.failed"
+    SCAN_CANCEL_REQUESTED = "scan.cancel_requested"
+    SCAN_CANCELLED = "scan.cancelled"
+    FINDING_IGNORED = "finding.ignored"
+    FINDING_UNIGNORED = "finding.unignored"
 
 
 class AuditEvent(CreatedAtMixin, Base):

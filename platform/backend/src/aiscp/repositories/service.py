@@ -55,6 +55,7 @@ from aiscp.repositories.schemas import (
     RepositoryOut,
     ScanStatusName,
 )
+from aiscp.scans.repository import ScanRepository
 from aiscp.settings.service import CredentialService
 
 _log = structlog.get_logger(__name__)
@@ -89,6 +90,7 @@ def _to_out(row: Repository) -> RepositoryOut:
         last_scan_status=cast(ScanStatusName, row.last_scan_status),
         last_scanned_at=row.last_scanned_at,
         last_scanned_sha=row.last_scanned_sha,
+        last_scan_ai_status=row.last_scan_ai_status,
         last_synced_at=row.last_synced_at,
         created_at=row.created_at,
         updated_at=row.updated_at,
@@ -514,6 +516,8 @@ class RepositoryService:
         row = self._repository.get(scope.organization_id, repository_id, for_update=True)
         if row is None:
             raise NotFoundError("Repository not found.")
+        if ScanRepository(self._session).find_active(repository_id) is not None:
+            raise ConflictError("A scan is in progress for this repository.")
         meta = {
             "provider": row.provider,
             "provider_repo_id": row.provider_repo_id,

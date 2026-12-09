@@ -44,6 +44,9 @@ describe("AppSidebar", () => {
     const links = screen.getAllByRole("link").map((a) => a.textContent?.replace("Soon", "").trim());
     expect(links).toEqual(["Dashboard", "Repositories", "Findings", "Pipelines", "Settings"]);
     expect(screen.getByRole("link", { name: /Dashboard/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /Findings/ })).toHaveTextContent("Findings");
+    expect(screen.getByRole("link", { name: /Findings/ })).not.toHaveTextContent("Soon");
+    expect(screen.getByRole("link", { name: /Pipelines/ })).toHaveTextContent("Soon");
     expect(screen.getByRole("link", { name: /Settings/ })).toHaveAttribute("href", "/settings");
   });
 

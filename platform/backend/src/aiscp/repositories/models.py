@@ -22,6 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from aiscp.ai.types import AiStatus
 from aiscp.core.base import Base, TimestampMixin, sql_in_list, uuid_pk
 
 
@@ -40,6 +41,11 @@ class ConnectionStatus(StrEnum):
 
 class ScanStatus(StrEnum):
     NOT_SCANNED = "not_scanned"
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class Repository(TimestampMixin, Base):
@@ -64,6 +70,11 @@ class Repository(TimestampMixin, Base):
             name="last_scan_status",
         ),
         CheckConstraint("provider_repo_id > 0", name="provider_repo_id_positive"),
+        CheckConstraint(
+            "last_scan_ai_status IS NULL OR "
+            + sql_in_list("last_scan_ai_status", [s.value for s in AiStatus]),
+            name="last_scan_ai_status",
+        ),
     )
 
     id: Mapped[uuid_pk]
@@ -92,6 +103,8 @@ class Repository(TimestampMixin, Base):
     )
     last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_scanned_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # ai_status of the latest completed scan (quick task 261209-0o7); NULL otherwise.
+    last_scan_ai_status: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

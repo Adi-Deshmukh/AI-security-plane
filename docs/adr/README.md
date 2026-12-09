@@ -11,6 +11,8 @@ old one instead of rewriting it.
 | [0003](0003-session-auth-and-csrf.md) | Server-side session authentication and CSRF model | Accepted | 2026-12-08 |
 | [0004](0004-sync-sqlalchemy-psycopg3.md) | Synchronous SQLAlchemy 2.1 with psycopg 3 | Accepted | 2026-12-08 |
 | [0005](0005-seeded-organization-tenancy.md) | Seeded organization and `Scope` for future multi-tenancy | Accepted | 2026-12-08 |
+| [0006](0006-postgres-job-queue.md) | PostgreSQL job queue (`FOR UPDATE SKIP LOCKED`) instead of Celery and Redis | Accepted | 2026-12-08 |
+| [0007](0007-llm-led-hybrid-scanner.md) | Hybrid, LLM-led scanner with deterministic secrets and grounding | Accepted | 2026-12-09 |
 
 To add one, copy the structure of an existing ADR, take the next number, and add it to this
 table.

@@ -13,16 +13,19 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import (
+    Field,
     PrivateAttr,
     SecretStr,
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict, SettingsError
 
@@ -105,6 +108,22 @@ class Settings(BaseSettings):
     lockout_threshold: int = 5
     lockout_window_minutes: int = 15
     lockout_duration_minutes: int = 15
+    worker_poll_interval_seconds: Annotated[float, Field(ge=0.1, le=60.0)] = 2.0
+    scan_lease_seconds: Annotated[int, Field(ge=10, le=600)] = 60
+    scan_timeout_seconds: Annotated[int, Field(ge=30, le=7200)] = 900
+    scan_max_attempts: Annotated[int, Field(ge=1, le=10)] = 3
+    git_timeout_seconds: Annotated[int, Field(ge=10, le=3600)] = 300
+    scan_max_repo_mb: Annotated[int, Field(ge=1, le=10240)] = 500
+    scan_max_files: Annotated[int, Field(ge=1, le=200000)] = 20000
+    # AI stage of the hybrid scanner (quick task 261209-0o7, ADR 0007).
+    scan_ai_max_files: Annotated[int, Field(ge=1, le=5000)] = 200
+    scan_ai_max_file_chars: Annotated[int, Field(ge=1000, le=400000)] = 60000
+    scan_ai_request_timeout_seconds: Annotated[int, Field(ge=5, le=600)] = 120
+    scan_ai_max_retries: Annotated[int, Field(ge=0, le=5)] = 2
+    scan_ai_concurrency: Annotated[int, Field(ge=1, le=16)] = 4
+    scan_workdir_root: Path | None = None
+    scan_clone_source_override_dir: Path | None = None
+    scan_test_hold_seconds: Annotated[float, Field(ge=0.0, le=30.0)] = 0.0
 
     _key_ring: KeyRing | None = PrivateAttr(default=None)
 
@@ -206,6 +225,63 @@ class Settings(BaseSettings):
         if not value or any(not host for host in value):
             raise ValueError("must be a comma-separated list of non-empty host names")
         return value
+
+    @field_validator("scan_workdir_root")
+    @classmethod
+    def _check_scan_workdir_root(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        if not value.is_absolute():
+            raise ValueError("must be an absolute directory path")
+        if any(part.lower().startswith("onedrive") for part in value.parts):
+            raise ValueError("must not point inside a OneDrive-synced folder")
+        if not value.is_dir():
+            raise ValueError("must name an existing directory")
+        return value
+
+    @field_validator("scan_clone_source_override_dir")
+    @classmethod
+    def _check_override_dir_shape(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        if not value.is_absolute():
+            raise ValueError("must be an absolute directory path")
+        if not value.is_dir():
+            raise ValueError("must name an existing directory")
+        return value
+
+    @model_validator(mode="after")
+    def _check_ai_request_timeout(self) -> Settings:
+        # One AI request must fit comfortably inside the scan; the AI stage also keeps a reserve
+        # for persisting results (review CR-02).
+        if self.scan_ai_request_timeout_seconds * 2 >= self.scan_timeout_seconds:
+            raise ValueError(
+                "scan_ai_request_timeout_seconds must be less than half of scan_timeout_seconds"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_test_only_scan_settings(self) -> Settings:
+        override = self.scan_clone_source_override_dir
+        hold = self.scan_test_hold_seconds
+        if override is None and hold == 0.0:
+            return self
+        try:
+            db_name = urlsplit(self.database_url.get_secret_value()).path.lstrip("/")
+        except ValueError:
+            db_name = ""
+        allowed_db = db_name.endswith(("_test", "_e2e"))
+        if self.env == "production" or not allowed_db:
+            if override is not None:
+                raise ValueError(
+                    "scan_clone_source_override_dir is a test-only setting and is not allowed "
+                    "with this environment/database"
+                )
+            raise ValueError(
+                "scan_test_hold_seconds is a test-only setting and is not allowed with this "
+                "environment/database"
+            )
+        return self
 
     def key_ring(self) -> KeyRing:
         """Return the decoded key ring (parsed once, then cached)."""

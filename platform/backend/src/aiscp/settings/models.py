@@ -33,6 +33,7 @@ class AIProvider(StrEnum):
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"
+    GROK = "grok"
     OPENAI_COMPATIBLE = "openai_compatible"
 
 

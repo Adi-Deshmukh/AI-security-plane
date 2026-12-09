@@ -266,3 +266,167 @@ def test_cli_check_config_succeeds(valid_env: dict[str, str], tmp_path: Path) ->
     result = _run_cli(dict(valid_env), tmp_path)
     assert result.returncode == 0, result.stderr
     assert "configuration OK" in result.stdout
+
+
+def test_worker_scan_defaults_and_bounds(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = load_settings()
+    assert settings.worker_poll_interval_seconds == 2.0
+    assert settings.scan_lease_seconds == 60
+    assert settings.scan_timeout_seconds == 900
+    assert settings.scan_max_attempts == 3
+    assert settings.git_timeout_seconds == 300
+    assert settings.scan_max_repo_mb == 500
+    assert settings.scan_max_files == 20000
+    assert settings.scan_workdir_root is None
+    assert settings.scan_clone_source_override_dir is None
+    assert settings.scan_test_hold_seconds == 0.0
+
+    for var, bad_val in [
+        ("AISCP_SCAN_LEASE_SECONDS", "5"),
+        ("AISCP_SCAN_TIMEOUT_SECONDS", "10"),
+        ("AISCP_SCAN_MAX_ATTEMPTS", "0"),
+        ("AISCP_SCAN_MAX_FILES", "0"),
+        ("AISCP_SCAN_TEST_HOLD_SECONDS", "31"),
+    ]:
+        monkeypatch.setenv(var, bad_val)
+        err = _load_error()
+        assert var in str(err)
+        monkeypatch.delenv(var)
+
+
+def test_scan_ai_settings_defaults_env_and_bounds(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Quick task 261209-0o7: AI stage limits of the hybrid scanner.
+    settings = load_settings()
+    assert settings.scan_ai_max_files == 200
+    assert settings.scan_ai_max_file_chars == 60000
+    assert settings.scan_ai_request_timeout_seconds == 120
+    assert settings.scan_ai_max_retries == 2
+    assert settings.scan_ai_concurrency == 4
+
+    monkeypatch.setenv("AISCP_SCAN_AI_MAX_FILES", "25")
+    monkeypatch.setenv("AISCP_SCAN_AI_CONCURRENCY", "2")
+    loaded = load_settings()
+    assert loaded.scan_ai_max_files == 25
+    assert loaded.scan_ai_concurrency == 2
+    monkeypatch.delenv("AISCP_SCAN_AI_MAX_FILES")
+    monkeypatch.delenv("AISCP_SCAN_AI_CONCURRENCY")
+
+    for var, bad_val in [
+        ("AISCP_SCAN_AI_MAX_FILES", "0"),
+        ("AISCP_SCAN_AI_MAX_FILES", "5001"),
+        ("AISCP_SCAN_AI_MAX_FILE_CHARS", "999"),
+        ("AISCP_SCAN_AI_REQUEST_TIMEOUT_SECONDS", "4"),
+        ("AISCP_SCAN_AI_MAX_RETRIES", "6"),
+        ("AISCP_SCAN_AI_CONCURRENCY", "17"),
+    ]:
+        monkeypatch.setenv(var, bad_val)
+        err = _load_error()
+        assert var in str(err)
+        monkeypatch.delenv(var)
+
+
+def test_ai_request_timeout_must_be_below_half_the_scan_timeout(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review CR-02: one AI request must fit inside the scan with room to persist results.
+    monkeypatch.setenv("AISCP_SCAN_TIMEOUT_SECONDS", "240")
+    monkeypatch.setenv("AISCP_SCAN_AI_REQUEST_TIMEOUT_SECONDS", "120")
+    assert "scan_ai_request_timeout_seconds" in str(_load_error())
+
+    monkeypatch.setenv("AISCP_SCAN_TIMEOUT_SECONDS", "241")
+    assert load_settings().scan_ai_request_timeout_seconds == 120
+
+    monkeypatch.setenv("AISCP_SCAN_TIMEOUT_SECONDS", "30")
+    monkeypatch.setenv("AISCP_SCAN_AI_REQUEST_TIMEOUT_SECONDS", "14")
+    assert load_settings().scan_timeout_seconds == 30
+
+
+def test_scan_workdir_root_validation(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("AISCP_SCAN_WORKDIR_ROOT", "relative/dir")
+    assert "AISCP_SCAN_WORKDIR_ROOT" in str(_load_error())
+
+    monkeypatch.setenv("AISCP_SCAN_WORKDIR_ROOT", str(tmp_path / "missing"))
+    assert "AISCP_SCAN_WORKDIR_ROOT" in str(_load_error())
+
+    onedrive_dir = tmp_path / "OneDrive" / "work"
+    onedrive_dir.mkdir(parents=True)
+    monkeypatch.setenv("AISCP_SCAN_WORKDIR_ROOT", str(onedrive_dir))
+    assert "AISCP_SCAN_WORKDIR_ROOT" in str(_load_error())
+
+    ok_dir = tmp_path / "scanwork"
+    ok_dir.mkdir()
+    monkeypatch.setenv("AISCP_SCAN_WORKDIR_ROOT", str(ok_dir))
+    assert load_settings().scan_workdir_root == ok_dir
+
+
+@pytest.mark.parametrize(
+    ("env", "db_name"),
+    [
+        ("production", "aiscp_test"),
+        ("development", "aiscp"),
+        ("test", "aiscp"),
+    ],
+)
+def test_test_only_scan_override_and_hold_rejected_outside_test_e2e_db(
+    valid_env: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    env: str,
+    db_name: str,
+) -> None:
+    fixtures = tmp_path / "fixtures"
+    fixtures.mkdir()
+    secret_pw = "CANARYDBPASS999"
+    monkeypatch.setenv("AISCP_ENV", env)
+    if env == "production":
+        monkeypatch.setenv("AISCP_COOKIE_SECURE", "true")
+    monkeypatch.setenv(
+        "AISCP_DATABASE_URL", f"postgresql+psycopg://u:{secret_pw}@127.0.0.1:5432/{db_name}"
+    )
+
+    monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", str(fixtures))
+    err1 = _load_error()
+    _assert_no_leak(err1, secret_pw, "postgresql+psycopg://")
+    monkeypatch.delenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR")
+
+    monkeypatch.setenv("AISCP_SCAN_TEST_HOLD_SECONDS", "2.5")
+    err2 = _load_error()
+    _assert_no_leak(err2, secret_pw, "postgresql+psycopg://")
+
+
+@pytest.mark.parametrize(
+    ("env", "db_name"),
+    [
+        ("test", "aiscp_test"),
+        ("development", "aiscp_e2e"),
+    ],
+)
+def test_test_only_scan_override_and_hold_accepted_in_guarded_envs(
+    valid_env: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    env: str,
+    db_name: str,
+) -> None:
+    fixtures = tmp_path / "fixtures"
+    fixtures.mkdir()
+    monkeypatch.setenv("AISCP_ENV", env)
+    monkeypatch.setenv("AISCP_DATABASE_URL", f"postgresql+psycopg://u:pw@127.0.0.1:5432/{db_name}")
+    monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", str(fixtures))
+    monkeypatch.setenv("AISCP_SCAN_TEST_HOLD_SECONDS", "5.0")
+
+    loaded = load_settings()
+    assert loaded.scan_clone_source_override_dir == fixtures
+    assert loaded.scan_test_hold_seconds == 5.0
+
+    # Relative or missing override dir is still rejected
+    monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", "relative")
+    assert "AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR" in str(_load_error())
+    monkeypatch.setenv("AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR", str(tmp_path / "nope"))
+    assert "AISCP_SCAN_CLONE_SOURCE_OVERRIDE_DIR" in str(_load_error())

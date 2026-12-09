@@ -22,6 +22,15 @@ function stubApi(items: unknown[] = []) {
       if (path === "/api/v1/repositories") {
         return Promise.resolve(jsonResponse({ items, total: items.length }));
       }
+      if (path === "/api/v1/findings/summary") {
+        return Promise.resolve(
+          jsonResponse({
+            open_by_severity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+            by_status: {},
+            repositories_with_open: 0,
+          }),
+        );
+      }
       return Promise.reject(new Error(`unexpected ${path}`));
     }),
   );
@@ -33,8 +42,9 @@ describe("Dashboard", () => {
     renderWithClient(<DashboardPage />);
     await screen.findByText("GitHub token");
     await screen.findByText("No repositories yet");
+    await screen.findByText("No open findings");
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Configuration", "System health", "Repositories"]);
+    expect(headings).toEqual(["Configuration", "System health", "Repositories", "Open findings"]);
   });
 
   it("shows no fake numbers or charts", async () => {

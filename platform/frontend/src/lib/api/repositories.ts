@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
 import { ApiError } from "./problem";
+import { isActiveScan, scanRefetchInterval } from "./scans";
 import type { components } from "./schema";
 import { SESSION_EXPIRED_COPY } from "./settings";
 
@@ -35,6 +36,9 @@ export function useRepositories(query?: string) {
           params: { query: trimmed ? { q: trimmed } : undefined },
         }),
       ),
+    refetchInterval: (q) =>
+      scanRefetchInterval(q.state.data?.items.map((r) => ({ status: r.last_scan_status }))),
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -48,6 +52,8 @@ export function useRepository(id: string) {
         }),
       ),
     enabled: Boolean(id),
+    refetchInterval: (q) => (isActiveScan(q.state.data?.last_scan_status) ? 2000 : false),
+    refetchIntervalInBackground: false,
   });
 }
 

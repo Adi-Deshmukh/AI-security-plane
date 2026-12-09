@@ -17,10 +17,14 @@ import {
   useRepository,
   useSyncRepository,
 } from "@/lib/api/repositories";
+import { isActiveScan, isAiDegraded, useRepositoryScans } from "@/lib/api/scans";
 import { formatRelative, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
-import { ManualScanButton, RemoveRepositoryDialog } from "./repositories-view";
+import { CancelScanButton } from "./cancel-scan-button";
+import { RemoveRepositoryDialog } from "./repositories-view";
+import { RunScanButton } from "./run-scan-button";
+import { ScanHistoryCard } from "./scan-history-card";
 import {
   ConnectionStatusBadge,
   PermissionBadges,
@@ -41,6 +45,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
   const router = useRouter();
   const now = useNow();
   const query = useRepository(repositoryId);
+  const scansQuery = useRepositoryScans(repositoryId);
   const sync = useSyncRepository();
 
   if (query.isPending) {
@@ -66,6 +71,9 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
   }
 
   const repo = query.data;
+  const scans = scansQuery.data?.items ?? [];
+  const activeScan = scans.find((s) => isActiveScan(s.status));
+  const latestScan = scans[0];
 
   const handleSync = () => {
     sync.mutate(repo.id, {
@@ -97,7 +105,14 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <ConnectionStatusBadge status={repo.connection_status} />
-              <ScanStatusBadge status={repo.last_scan_status} />
+              <ScanStatusBadge
+                status={repo.last_scan_status}
+                cancelRequestedAt={latestScan?.cancel_requested_at}
+                errorCount={latestScan?.counts?.error_count}
+                aiDegraded={isAiDegraded(
+                  latestScan?.ai_analysis?.status ?? repo.last_scan_ai_status,
+                )}
+              />
               <PermissionBadges canRead={repo.can_read} canWrite={repo.can_write} />
             </div>
             {repo.can_write === null ? (
@@ -109,7 +124,8 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <ManualScanButton />
+            <RunScanButton repo={repo} />
+            {activeScan ? <CancelScanButton scan={activeScan} /> : null}
             <Button
               type="button"
               variant="outline"
@@ -250,7 +266,14 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
             <CardContent>
               <dl className="flex flex-col gap-3">
                 <MetadataField label="Scan status">
-                  <ScanStatusBadge status={repo.last_scan_status} />
+                  <ScanStatusBadge
+                    status={repo.last_scan_status}
+                    cancelRequestedAt={latestScan?.cancel_requested_at}
+                    errorCount={latestScan?.counts?.error_count}
+                    aiDegraded={isAiDegraded(
+                      latestScan?.ai_analysis?.status ?? repo.last_scan_ai_status,
+                    )}
+                  />
                 </MetadataField>
                 <MetadataField label="Last scanned commit">
                   <span className="font-mono text-xs">{repo.last_scanned_sha ?? "—"}</span>
@@ -263,14 +286,12 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
                   </span>
                 </MetadataField>
               </dl>
-              <p className="mt-4 text-xs leading-4 text-muted-foreground">
-                Security scanning is not implemented yet. Manual and incremental scans will be
-                enabled in Phase 3.
-              </p>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      <ScanHistoryCard repositoryId={repo.id} />
     </div>
   );
 }

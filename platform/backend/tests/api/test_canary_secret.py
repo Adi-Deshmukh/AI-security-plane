@@ -15,7 +15,10 @@ import logging
 import secrets
 import string
 import sys
+import time
+import uuid
 from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 import httpx
@@ -25,10 +28,18 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from aiscp.audit.models import AuditEvent
+from aiscp.findings.models import Finding
 from aiscp.identity.models import User
 from aiscp.main import create_app
 from aiscp.providers.github.client import GitHubClient
 from aiscp.repositories.dependencies import get_github_provider
+from aiscp.scanner.engine import ENGINE_VERSION, PatternRuleEngine, ruleset_hash
+from aiscp.scanner.normalize import normalize_file_matches
+from aiscp.scanner.rules import default_ruleset
+from aiscp.scanner.types import Deadline
+from aiscp.scans.lifecycle import ScanLifecycle
+from aiscp.scans.models import Scan, ScanMode, ScanState
+from aiscp.scans.outcome import ScanOutcome
 from aiscp.settings.models import Credential
 from tests.api.conftest import SettingsFactory, login, make_client, override_db
 from tests.api.test_route_security import api_endpoints
@@ -52,6 +63,11 @@ def _github_canary() -> str:
 
 def _ai_canary() -> str:
     return "sk-ant-api03-" + _random(40)
+
+
+def _aws_canary() -> str:
+    upper_alnum = string.ascii_uppercase + string.digits
+    return "AKIA" + "".join(secrets.choice(upper_alnum) for _ in range(16))
 
 
 def _forms(canary: str) -> list[str]:
@@ -83,7 +99,13 @@ class Leaks:
         self.assert_absent(headers, f"{where} headers")
 
 
-def _get_urls(app: FastAPI, *, repository_id: str) -> list[str]:
+def _get_urls(
+    app: FastAPI,
+    *,
+    repository_id: str,
+    scan_id: str,
+    finding_id: str,
+) -> list[str]:
     """Every GET endpoint under /api with path parameters filled."""
     urls: list[str] = []
     for method, path in sorted(api_endpoints(app)):
@@ -93,6 +115,15 @@ def _get_urls(app: FastAPI, *, repository_id: str) -> list[str]:
             urls.extend(path.replace("{kind}", kind) for kind in KINDS)
         elif "{repository_id}" in path:
             urls.append(path.replace("{repository_id}", repository_id))
+        elif "{scan_id}" in path:
+            filled = path.replace("{scan_id}", scan_id)
+            if filled.endswith("/report"):
+                urls.append(f"{filled}?format=json")
+                urls.append(f"{filled}?format=markdown")
+            else:
+                urls.append(filled)
+        elif "{finding_id}" in path:
+            urls.append(path.replace("{finding_id}", finding_id))
         else:
             assert "{" not in path, f"unfilled path parameter in {path}"
             urls.append(path)
@@ -188,7 +219,8 @@ def test_canary_secrets_never_leave_the_backend(
 
         gh_1, gh_2 = _github_canary(), _github_canary()
         ai_1, ai_2 = _ai_canary(), _ai_canary()
-        canaries = [gh_1, gh_2, ai_1, ai_2]
+        aws_secret_canary = _aws_canary()
+        canaries = [gh_1, gh_2, ai_1, ai_2, aws_secret_canary]
         leaks = Leaks(canaries)
 
         # --- writes: set, then replace with a second canary pair ---------------------------
@@ -225,8 +257,64 @@ def test_canary_secrets_never_leave_the_backend(
         assert sync_resp.status_code == 200
         leaks.assert_response_clean(sync_resp, "sync repository")
 
+        # --- trigger a scan and reconcile a real finding carrying the AWS secret canary ---
+        scan_resp = client.post(f"/api/v1/repositories/{repo_id}/scans", json={"mode": "full"})
+        assert scan_resp.status_code == 201
+        leaks.assert_response_clean(scan_resp, "trigger scan")
+        scan_id = scan_resp.json()["scan"]["id"]
+        scan_row = db_session.get(Scan, uuid.UUID(scan_id))
+        assert scan_row is not None
+
+        rules = default_ruleset()
+        secret_rules = tuple(r for r in rules if r.is_secret)
+        engine = PatternRuleEngine(rules)
+        scan_res = engine.scan_text(
+            "config/keys.py",
+            f'AWS_KEY = "{aws_secret_canary}"\n',
+            deadline=Deadline(
+                monotonic_deadline=time.monotonic() + 10.0,
+                should_stop=lambda: False,
+            ),
+        )
+        normalized = normalize_file_matches(uuid.UUID(repo_id), scan_res, secret_rules=secret_rules)
+        assert normalized
+        t_scan = datetime.now(UTC)
+        lc = ScanLifecycle(db_session, clock=lambda: t_scan)
+        lc.transition(scan_row, ScanState.RUNNING, at=t_scan - timedelta(seconds=2))
+        lc.complete(
+            scan_row,
+            ScanOutcome(
+                effective_mode=ScanMode.FULL,
+                commit_sha="0123456789abcdef0123456789abcdef01234567",
+                before_sha=None,
+                fallback_reason=None,
+                tree_paths=frozenset({"config/keys.py"}),
+                scanned_paths=frozenset({"config/keys.py"}),
+                deleted_paths=frozenset(),
+                active_rule_ids=frozenset(r.id for r in rules),
+                findings=tuple(normalized),
+                file_errors=(),
+                files_skipped=0,
+                engine_version=ENGINE_VERSION,
+                ruleset_hash=ruleset_hash(rules),
+                config_snapshot={},
+            ),
+            at=t_scan,
+        )
+        db_session.commit()
+        finding_row = db_session.scalar(
+            select(Finding).where(Finding.repository_id == uuid.UUID(repo_id))
+        )
+        assert finding_row is not None
+        finding_id = str(finding_row.id)
+
         # --- every GET route ---------------------------------------------------------------
-        urls = _get_urls(app, repository_id=repo_id)
+        urls = _get_urls(
+            app,
+            repository_id=repo_id,
+            scan_id=scan_id,
+            finding_id=finding_id,
+        )
         assert f"{CREDENTIALS}/github_pat" in urls
         assert SETTINGS in urls
         for url in urls:

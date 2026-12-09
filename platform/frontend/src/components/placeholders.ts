@@ -1,13 +1,5 @@
-// Phase numbers match .planning/ROADMAP.md: Phase 2 delivers pipelines,
-// Phase 3 delivers scanning and the findings dashboard.
+// Phase numbers match .planning/ROADMAP.md; Findings moved to live implementation in Phase 3.
 export const PLACEHOLDERS = {
-  findings: {
-    title: "Findings",
-    description: "Security findings across your repositories.",
-    heading: "Findings are not available yet",
-    body: "Scanning and triaging findings is not implemented yet.",
-    phase: 3,
-  },
   pipelines: {
     title: "Pipelines",
     description: "Scan and remediation pipeline runs.",

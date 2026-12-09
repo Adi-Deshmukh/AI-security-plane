@@ -135,10 +135,58 @@ def _register_export_openapi(subparsers: Subparsers) -> None:
     parser.set_defaults(handler=_export_openapi)
 
 
+def _worker(args: argparse.Namespace) -> int:
+    """Run the scan job queue worker in a dedicated process."""
+    from aiscp.worker.main import run_worker  # deferred: keep web/admin commands lightweight
+
+    try:
+        settings = load_settings()
+    except ConfigError as err:
+        print(str(err), file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    return run_worker(settings, once=bool(args.once))
+
+
+def _register_worker(subparsers: Subparsers) -> None:
+    parser = subparsers.add_parser(
+        "worker",
+        help="run the background scan worker process",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="recover expired leases, run at most one pending scan, and exit",
+    )
+    parser.set_defaults(handler=_worker)
+
+
+def _ai_selftest(args: argparse.Namespace) -> int:
+    """Run the LLM analyzer on synthetic snippets with the stored provider config and key."""
+    from aiscp.ai.selftest import run_selftest  # deferred: only this command needs the AI stack
+
+    return run_selftest(as_json=bool(args.json), out=sys.stdout, err=sys.stderr)
+
+
+def _register_ai_selftest(subparsers: Subparsers) -> None:
+    parser = subparsers.add_parser(
+        "ai-selftest",
+        help=(
+            "send 3 synthetic vulnerable snippets to the configured AI provider and print the "
+            "grounded findings (never prints the API key)"
+        ),
+        allow_abbrev=False,
+    )
+    parser.add_argument("--json", action="store_true", help="print a JSON object")
+    parser.set_defaults(handler=_ai_selftest)
+
+
 REGISTRARS: list[Callable[[Subparsers], None]] = [
     _register_check_config,
     _register_create_admin,
     _register_export_openapi,
+    _register_worker,
+    _register_ai_selftest,
 ]
 
 

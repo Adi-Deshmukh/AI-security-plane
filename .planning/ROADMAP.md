@@ -68,19 +68,19 @@ Plans:
   3. Re-scanning after unrelated lines shift does not duplicate or reopen existing findings, because fingerprints are stable. Detected secret values never appear in stored findings or the UI.
   4. The operator can filter findings across projects by project, severity, status, scanner and new-in-scan, with the filters kept in the URL. They can open a finding to see its location, rule, redacted evidence and history.
   5. The operator can move findings through Open, Fixed, Ignored (reason required), Reopened and Removed, and only a human action can set Ignored.
-**Plans**: 11 plans in 5 waves (requires quick tasks 261208-n6d and 261208-nos first)
+**Plans**: 11 plans in 5 waves (`03-01`..`03-10` complete, `03-11` automated gates complete; awaiting Task 3 real-GitHub operator verification)
 Plans:
-- [ ] 03-01-PLAN.md — Settings (worker limits, guarded clone-source override) + scans/findings models + migration (next free revision) (W1)
-- [ ] 03-02-PLAN.md — Pure regex pattern-rule engine, file selection, normalization/fingerprints/secret masking (W1)
-- [ ] 03-03-PLAN.md — Secure git acquisition: hardened runner, PAT via env header, pinned fetch, changed files, no working tree (W1)
-- [ ] 03-04-PLAN.md — Port + review reference rule set with examples; ReDoS latency harness (W2)
-- [ ] 03-05-PLAN.md — Scan trigger/dedupe service, scan lifecycle, finding reconciler (W2)
-- [ ] 03-06-PLAN.md — DB-free scan pipeline: full/incremental/fallback, limits, clone-source selection (W3)
-- [ ] 03-07-PLAN.md — Scans/findings/report API, ignore/unignore, canary + tenant tests, OpenAPI regen + table component (W3)
-- [ ] 03-08-PLAN.md — Postgres job-queue worker: SKIP LOCKED, leases, recovery, timeout, fencing, `aiscp worker`, run scripts (W4)
-- [ ] 03-09-PLAN.md — Frontend: Run scan, status polling, scan history (W4)
-- [ ] 03-10-PLAN.md — Frontend: Findings page with URL filters, detail + ignore, dashboard card, honest labels (W4)
-- [ ] 03-11-PLAN.md — E2E with fixture repo + worker, Playwright flow, ADR 0006, README; operator check on real GitHub (W5)
+- [x] 03-01-PLAN.md — Settings (worker limits, guarded clone-source override) + scans/findings models + migration (`0004_scans_findings`) (W1)
+- [x] 03-02-PLAN.md — Pure regex pattern-rule engine, file selection, normalization/fingerprints/secret masking (W1)
+- [x] 03-03-PLAN.md — Secure git acquisition: hardened runner, PAT via env header, pinned fetch, changed files, no working tree (W1)
+- [x] 03-04-PLAN.md — Port + review reference rule set with examples; ReDoS latency harness (W2)
+- [x] 03-05-PLAN.md — Scan trigger/dedupe service, scan lifecycle, finding reconciler (W2)
+- [x] 03-06-PLAN.md — DB-free scan pipeline: full/incremental/fallback, limits, clone-source selection (W3)
+- [x] 03-07-PLAN.md — Scans/findings/report API, ignore/unignore, canary + tenant tests, OpenAPI regen + table component (W3)
+- [x] 03-08-PLAN.md — Postgres job-queue worker: SKIP LOCKED, leases, recovery, timeout, fencing, `aiscp worker`, run scripts (W4)
+- [x] 03-09-PLAN.md — Frontend: Run scan, status polling, scan history (W4)
+- [x] 03-10-PLAN.md — Frontend: Findings page with URL filters, detail + ignore, dashboard card, honest labels (W4)
+- [ ] 03-11-PLAN.md — E2E with fixture repo + worker, Playwright flow, ADR 0006, README; operator check on real GitHub (W5, automated Tasks 1-2 passed; awaiting Task 3 operator verify)
 **UI hint**: yes
 
 ### Phase 4: AI Remediation & Docker Validation
@@ -118,6 +118,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 |-------|----------------|--------|-----------|
 | 1. Application Foundation | 10/10 | Complete | 2026-12-08 |
 | 2. GitHub Repositories & Pipeline Core | 2/TBD | In progress (Repositories complete; Pipelines pending) | - |
-| 3. Scanning & Findings Dashboard | 0/TBD | Not started | - |
+| 3. Scanning & Findings Dashboard | 10/11 | Verifying (`03-11` Task 3 operator real-GitHub check pending) | - |
 | 4. AI Remediation & Docker Validation | 0/TBD | Not started | - |
 | 5. Remediation Pull Requests | 0/TBD | Not started | - |

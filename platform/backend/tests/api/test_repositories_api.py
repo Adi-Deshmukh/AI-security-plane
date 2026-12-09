@@ -216,6 +216,8 @@ def test_repository_discovery_search_import_detail_sync_and_removal(
     assert repo["last_commit"]["sha"] == "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
     assert repo["last_commit"]["message"] == "feat: add repository management"
     assert repo["last_scan_status"] == "not_scanned"
+    # Quick task 261209-0o7: no completed scan yet, so no AI status (set by test_scans_api).
+    assert repo["last_scan_ai_status"] is None
     assert repo["created_at"] is not None
 
     # Duplicate import -> 409

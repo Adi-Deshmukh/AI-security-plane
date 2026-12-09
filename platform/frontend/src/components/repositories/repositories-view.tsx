@@ -6,7 +6,6 @@ import {
   GitCommitHorizontal,
   Plus,
   RefreshCw,
-  ScanSearch,
   Search,
   Trash2,
 } from "lucide-react";
@@ -33,7 +32,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   type RepositoryOut,
   repositoryErrorMessage,
@@ -42,12 +40,14 @@ import {
   useRepositories,
   useSyncRepository,
 } from "@/lib/api/repositories";
+import { isAiDegraded } from "@/lib/api/scans";
 import { useSettingsOverview } from "@/lib/api/settings";
 import { formatRelative, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
 import { DiscoverRepositoriesPanel } from "./discover-repositories-panel";
 import { GitHubConnectionCard } from "./github-connection-card";
+import { RunScanButton } from "./run-scan-button";
 import {
   ConnectionStatusBadge,
   PermissionBadges,
@@ -120,30 +120,6 @@ export function RemoveRepositoryDialog({
   );
 }
 
-export function ManualScanButton() {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span className="inline-flex">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled
-              aria-label="Run scan (scanning not implemented yet)"
-            >
-              <ScanSearch aria-hidden="true" className="size-3.5" />
-              Run scan
-            </Button>
-          </span>
-        }
-      />
-      <TooltipContent>Security scanning is not implemented yet (planned for Phase 3).</TooltipContent>
-    </Tooltip>
-  );
-}
-
 function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
   const sync = useSyncRepository();
 
@@ -177,7 +153,10 @@ function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
               GitHub
             </Badge>
             <ConnectionStatusBadge status={repo.connection_status} />
-            <ScanStatusBadge status={repo.last_scan_status} />
+            <ScanStatusBadge
+              status={repo.last_scan_status}
+              aiDegraded={isAiDegraded(repo.last_scan_ai_status)}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs leading-4 text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-mono text-foreground">
@@ -191,7 +170,7 @@ function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <ManualScanButton />
+          <RunScanButton repo={repo} />
           <Button
             type="button"
             variant="outline"
@@ -286,7 +265,7 @@ export function RepositoriesView() {
               <h2 className="text-base leading-6 font-semibold">Connected Repositories</h2>
             </CardTitle>
             <CardDescription className="leading-5">
-              Repositories registered for security analysis. Manual scanning is disabled until Phase 3.
+              Repositories connected for code pattern and secret scanning.
             </CardDescription>
           </div>
           <div className="relative w-full sm:w-72">

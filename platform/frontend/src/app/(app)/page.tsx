@@ -1,4 +1,5 @@
 import { ConfigurationCard } from "@/components/dashboard/configuration-card";
+import { FindingsCard } from "@/components/dashboard/findings-card";
 import { RepositoriesCard } from "@/components/dashboard/repositories-card";
 import { HealthCard } from "@/components/health-card";
 import { PageHeader } from "@/components/page-header";
@@ -11,6 +12,7 @@ export default function DashboardPage() {
         <ConfigurationCard />
         <HealthCard />
         <RepositoriesCard />
+        <FindingsCard />
       </div>
     </div>
   );

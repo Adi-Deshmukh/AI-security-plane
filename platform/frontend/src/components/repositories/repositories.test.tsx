@@ -8,20 +8,26 @@ import { renderWithClient } from "@/test-utils";
 import { RepositoriesView } from "./repositories-view";
 import { fakeRepositoriesApi, sampleRepo } from "./test-api";
 
-const { toastSuccess, toastError } = vi.hoisted(() => ({
+const { toastSuccess, toastError, toastInfo } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  toastInfo: vi.fn(),
 }));
 
 vi.mock("sonner", async (importOriginal) => ({
   ...(await importOriginal<typeof import("sonner")>()),
-  toast: Object.assign(vi.fn(), { success: toastSuccess, error: toastError }),
+  toast: Object.assign(vi.fn(), {
+    success: toastSuccess,
+    error: toastError,
+    info: toastInfo,
+  }),
 }));
 
 describe("RepositoriesView", () => {
   beforeEach(() => {
     toastSuccess.mockClear();
     toastError.mockClear();
+    toastInfo.mockClear();
   });
 
   it("shows unconfigured token guidance and disables Validate token", async () => {
@@ -80,7 +86,7 @@ describe("RepositoriesView", () => {
     expect(within(row).getByText("a1b2c3d")).toBeInTheDocument();
     expect(within(row).getByText("fix: harden payment webhook")).toBeInTheDocument();
     expect(within(row).getByText("Not scanned")).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: /Run scan/ })).toBeDisabled();
+    expect(within(row).getByRole("button", { name: /Run scan/ })).toBeEnabled();
 
     // Sync updates default branch
     await userEvent.click(within(row).getByRole("button", { name: "Sync" }));
@@ -110,6 +116,31 @@ describe("RepositoriesView", () => {
     );
   });
 
+  it("never shows a scan without AI analysis as a clean completion (quick task 261209-0o7)", async () => {
+    fakeRepositoriesApi({
+      initialRepos: [
+        sampleRepo({
+          id: "repo-ai-none",
+          full_name: "acme/no-ai",
+          last_scan_status: "completed",
+          last_scan_ai_status: "not_configured",
+        }),
+        sampleRepo({
+          id: "repo-ai-ran",
+          provider_repo_id: 1003,
+          name: "with-ai",
+          full_name: "acme/with-ai",
+          last_scan_status: "completed",
+          last_scan_ai_status: "ran",
+        }),
+      ],
+    });
+    renderWithClient(<RepositoriesView />);
+    await screen.findByText("acme/no-ai");
+    expect(screen.getAllByText("Completed with errors")).toHaveLength(1);
+    expect(screen.getAllByText("Completed")).toHaveLength(1);
+  });
+
   it("searches connected repositories", async () => {
     fakeRepositoriesApi({
       initialRepos: [
@@ -130,5 +161,85 @@ describe("RepositoriesView", () => {
     await userEvent.type(screen.getByLabelText("Search connected repositories"), "docs");
     await waitFor(() => expect(screen.queryByText("acme/payments-api")).toBeNull());
     expect(screen.getByText("acme/docs-portal")).toBeInTheDocument();
+  });
+
+  it("triggers full and incremental scans, deduplicates active scans cleanly, and surfaces disabled reasons and 409s", async () => {
+    const api = fakeRepositoriesApi({
+      initialRepos: [
+        sampleRepo({ id: "repo-ok", can_read: true, last_scan_status: "not_scanned" }),
+        sampleRepo({
+          id: "repo-noread",
+          provider_repo_id: 1002,
+          name: "locked-repo",
+          full_name: "acme/locked-repo",
+          can_read: false,
+        }),
+        sampleRepo({
+          id: "repo-busy",
+          provider_repo_id: 1003,
+          name: "busy-repo",
+          full_name: "acme/busy-repo",
+          last_scan_status: "running",
+        }),
+      ],
+    });
+    renderWithClient(<RepositoriesView />);
+
+    const okRow = await screen.findByTestId("repository-row-repo-ok");
+    const lockedRow = screen.getByTestId("repository-row-repo-noread");
+    const busyRow = screen.getByTestId("repository-row-repo-busy");
+
+    expect(
+      within(lockedRow).getByRole("button", {
+        name: "Run scan (The configured token can't read this repository)",
+      }),
+    ).toBeDisabled();
+    expect(
+      within(busyRow).getByRole("button", { name: "Run scan (Scan in progress)" }),
+    ).toBeDisabled();
+
+    // Open menu -> Full scan & Incremental scan helper copy
+    await userEvent.click(within(okRow).getByRole("button", { name: /Run scan/ }));
+    expect(
+      await screen.findByText(
+        "Scans files changed since the last completed scan; runs a full scan if there is none",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Full scan/ }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Scan queued for acme/payments-api."),
+    );
+    const postCall = api.calls.find(
+      (c) => c.method === "POST" && c.path === "/api/v1/repositories/repo-ok/scans",
+    );
+    expect(postCall).toBeDefined();
+    expect(JSON.parse(postCall?.body ?? "{}")).toEqual({ mode: "full" });
+
+    // Re-trigger with created=false -> info toast, not success
+    fakeRepositoriesApi({
+      initialRepos: [sampleRepo({ id: "repo-dup", can_read: true, last_scan_status: "completed" })],
+      triggerCreated: false,
+    });
+    renderWithClient(<RepositoriesView />);
+    const dupRow = await screen.findByTestId("repository-row-repo-dup");
+    await userEvent.click(within(dupRow).getByRole("button", { name: /Run scan/ }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Incremental scan/ }));
+    await waitFor(() =>
+      expect(toastInfo).toHaveBeenCalledWith("A scan is already in progress for acme/payments-api."),
+    );
+
+    // 409 error -> toast.error with problem detail
+    fakeRepositoriesApi({
+      initialRepos: [sampleRepo({ id: "repo-409", can_read: true, last_scan_status: "not_scanned" })],
+      triggerError: { status: 409, detail: "The configured token lacks read access." },
+    });
+    renderWithClient(<RepositoriesView />);
+    const errRow = await screen.findByTestId("repository-row-repo-409");
+    await userEvent.click(within(errRow).getByRole("button", { name: /Run scan/ }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Full scan/ }));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("The configured token lacks read access."),
+    );
   });
 });

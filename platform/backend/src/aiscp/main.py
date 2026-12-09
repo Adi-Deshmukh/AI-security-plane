@@ -16,10 +16,12 @@ from aiscp.core.logging import configure_logging
 from aiscp.core.middleware import RequestContextMiddleware, TrustedHostProblemMiddleware
 from aiscp.core.origin import OriginCheckMiddleware
 from aiscp.core.security_headers import SecurityHeadersMiddleware
+from aiscp.findings.router import router as findings_router
 from aiscp.health.router import router as health_router
 from aiscp.identity.router import protected as auth_protected_router
 from aiscp.identity.router import public as auth_public_router
 from aiscp.repositories.router import router as repositories_router
+from aiscp.scans.router import router as scans_router
 from aiscp.settings.router import router as settings_router
 
 API_TITLE = "AI Security Control Plane API"
@@ -62,5 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_protected_router, prefix=API_PREFIX)
     app.include_router(settings_router, prefix=API_PREFIX)
     app.include_router(repositories_router, prefix=API_PREFIX)
+    app.include_router(scans_router, prefix=API_PREFIX)
+    app.include_router(findings_router, prefix=API_PREFIX)
 
     return app

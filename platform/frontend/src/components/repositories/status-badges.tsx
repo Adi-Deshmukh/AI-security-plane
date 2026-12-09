@@ -21,10 +21,39 @@ export function ConnectionStatusBadge({ status }: { status: ConnectionStatusName
   }
 }
 
-export function ScanStatusBadge({ status }: { status: ScanStatusName }) {
+export function ScanStatusBadge({
+  status,
+  cancelRequestedAt,
+  errorCount,
+  aiDegraded,
+}: {
+  status: ScanStatusName | string;
+  cancelRequestedAt?: string | null;
+  errorCount?: number;
+  /** AI analysis did not run for this completed scan (quick task 261209-0o7). */
+  aiDegraded?: boolean;
+}) {
   switch (status) {
     case "not_scanned":
       return <StatusBadge tone="neutral">Not scanned</StatusBadge>;
+    case "pending":
+      return <StatusBadge tone="neutral">Pending</StatusBadge>;
+    case "running":
+      if (cancelRequestedAt) {
+        return <StatusBadge tone="neutral">Cancelling…</StatusBadge>;
+      }
+      return <StatusBadge tone="warning">Running</StatusBadge>;
+    case "completed":
+      if (aiDegraded || (errorCount && errorCount > 0)) {
+        return <StatusBadge tone="warning">Completed with errors</StatusBadge>;
+      }
+      return <StatusBadge tone="ok">Completed</StatusBadge>;
+    case "failed":
+      return <StatusBadge tone="error">Failed</StatusBadge>;
+    case "cancelled":
+      return <StatusBadge tone="neutral">Cancelled</StatusBadge>;
+    default:
+      return <StatusBadge tone="neutral">{status}</StatusBadge>;
   }
 }
 

@@ -1,0 +1,304 @@
+"""Worker execution loop with heartbeat renewal, cooperative cancellation, and fenced finalize."""
+
+from __future__ import annotations
+
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from pydantic import SecretStr
+from sqlalchemy.orm import Session
+
+from aiscp.ai.resolve import resolve_ai_runtime
+from aiscp.ai.types import LLM_SCANNER_NAME
+from aiscp.core.config import Settings
+from aiscp.core.crypto import UndecryptableError
+from aiscp.core.errors import NotFoundError
+from aiscp.core.logging import get_logger
+from aiscp.core.scope import Scope
+from aiscp.findings.repository import FindingRepository
+from aiscp.gitsource.source import CloneSource, InvalidTokenError
+from aiscp.providers.base import InvalidCloneUrlError
+from aiscp.repositories.models import Repository
+from aiscp.scanner.types import Deadline, ScanAborted
+from aiscp.scans.lifecycle import ScanLifecycle
+from aiscp.scans.models import ScanFailureCode, ScanMode, ScanState
+from aiscp.scans.outcome import ScanOutcome
+from aiscp.scans.repository import ScanRepository
+from aiscp.settings.models import CredentialKind
+from aiscp.settings.service import CredentialService, ScanningPreferencesService
+from aiscp.worker.pipeline import ScanInputs, ScanPipeline
+from aiscp.worker.queue import ClaimedScan, JobQueue
+from aiscp.worker.sources import PipelineFailure, RepositoryRef, clone_source_for
+
+_log = get_logger(__name__)
+
+_SENTINEL_ACTOR_ID = uuid.UUID(int=0)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class ScanWorker:
+    """Claims queued scans, executes ``ScanPipeline``, and persists fenced terminal outcomes."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        session_factory: Callable[[], Session],
+        *,
+        pipeline: ScanPipeline,
+        worker_id: str,
+        stop_event: threading.Event,
+        clock: Callable[[], datetime] = _utcnow,
+        monotonic_clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._settings = settings
+        self._session_factory = session_factory
+        self._pipeline = pipeline
+        self._worker_id = worker_id
+        self._stop_event = stop_event
+        self._clock = clock
+        self._mono_clock = monotonic_clock
+        self._queue = JobQueue(session_factory, settings, worker_id, clock=clock)
+
+    def _load_inputs(self, claimed: ClaimedScan) -> tuple[RepositoryRef, ScanInputs] | None:
+        with self._session_factory() as session:
+            repo = session.get(Repository, claimed.repository_id)
+            if repo is None or repo.organization_id != claimed.organization_id:
+                return None
+            repo_ref = RepositoryRef(
+                organization_id=repo.organization_id,
+                repository_id=repo.id,
+                owner=repo.owner,
+                name=repo.name,
+                clone_url=repo.clone_url,
+                default_branch=repo.default_branch,
+                can_read=repo.can_read,
+                last_scanned_sha=repo.last_scanned_sha,
+            )
+            pref_scope = Scope(
+                organization_id=claimed.organization_id,
+                user_id=claimed.triggered_by or _SENTINEL_ACTOR_ID,
+            )
+            prefs = ScanningPreferencesService(session, self._settings).get(pref_scope)
+            # Quick task 261209-0o7: the decrypted AI key lives only in this in-memory runtime.
+            ai = resolve_ai_runtime(session, self._settings, pref_scope)
+            findings = FindingRepository(session)
+            inputs = ScanInputs(
+                repo=repo_ref,
+                requested_mode=ScanMode(claimed.requested_mode),
+                requested_before_sha=claimed.requested_before_sha,
+                requested_after_sha=claimed.requested_after_sha,
+                min_severity=prefs.min_severity,
+                enabled_categories=frozenset(prefs.enabled_categories),
+                excluded_globs=tuple(prefs.excluded_globs),
+                max_file_size_bytes=prefs.max_file_size_kb * 1024,
+                ai=ai,
+                llm_watch_paths=findings.live_llm_paths(repo.id, LLM_SCANNER_NAME),
+                ignored_fingerprints=findings.ignored_fingerprints(repo.id),
+            )
+            return repo_ref, inputs
+
+    def _resolve_clone_source(self, claimed: ClaimedScan, repo_ref: RepositoryRef) -> CloneSource:
+        cred_scope = Scope(
+            organization_id=claimed.organization_id,
+            user_id=claimed.triggered_by or _SENTINEL_ACTOR_ID,
+        )
+
+        def _load_token() -> SecretStr:
+            with self._session_factory() as session:
+                try:
+                    return CredentialService(session, self._settings).reveal_for_internal_use(
+                        cred_scope,
+                        CredentialKind.GITHUB_PAT.value,
+                    )
+                except (NotFoundError, UndecryptableError) as exc:
+                    raise PipelineFailure(ScanFailureCode.TOKEN_MISSING) from exc
+
+        try:
+            return clone_source_for(self._settings, repo_ref, _load_token)
+        except InvalidTokenError as exc:
+            raise PipelineFailure(ScanFailureCode.GIT_AUTH) from exc
+        except InvalidCloneUrlError as exc:
+            raise PipelineFailure(ScanFailureCode.GIT_NOT_FOUND) from exc
+
+    def _fenced_finalize(
+        self,
+        claimed: ClaimedScan,
+        *,
+        outcome: ScanOutcome | None = None,
+        failure_code: ScanFailureCode | None = None,
+    ) -> None:
+        with self._session_factory() as session:
+            scan = ScanRepository(session).lock_for_update(claimed.scan_id)
+            if (
+                scan is None
+                or scan.status != ScanState.RUNNING.value
+                or scan.lease_owner != self._worker_id
+                or scan.attempts != claimed.attempt
+            ):
+                _log.warning(
+                    "scan.finalize.lease_lost",
+                    scan_id=str(claimed.scan_id),
+                    attempt=claimed.attempt,
+                )
+                return
+
+            scan.lease_owner = None
+            scan.lease_expires_at = None
+            scan.heartbeat_at = None
+            lifecycle = ScanLifecycle(session, clock=self._clock)
+
+            if scan.cancel_requested_at is not None:
+                lifecycle.cancel(scan)
+            elif outcome is not None:
+                lifecycle.complete(scan, outcome)
+            elif failure_code is not None:
+                lifecycle.fail(scan, failure_code)
+            else:  # pragma: no cover - defensive
+                lifecycle.fail(scan, ScanFailureCode.INTERNAL_ERROR)
+            session.commit()
+
+    def _wait_test_hold(
+        self,
+        claimed: ClaimedScan,
+        deadline: Deadline,
+        on_cancel_requested: Callable[[], None],
+    ) -> None:
+        hold = self._settings.scan_test_hold_seconds
+        if hold <= 0.0:
+            return
+        hold_end = time.monotonic() + hold
+        next_cancel_poll = 0.0
+        while time.monotonic() < hold_end:
+            deadline.check()
+            now_mono = time.monotonic()
+            if now_mono >= next_cancel_poll:
+                if self._queue.cancel_requested(claimed):
+                    on_cancel_requested()
+                    raise ScanAborted("shutdown")
+                next_cancel_poll = now_mono + 0.25
+            self._stop_event.wait(min(0.05, max(0.0, hold_end - now_mono)))
+
+    def run_once(self) -> bool:
+        """Recover expired leases and run at most one claimed scan; return True if claimed."""
+        self._queue.recover_expired()
+        claimed = self._queue.claim()
+        if claimed is None:
+            return False
+
+        loaded = self._load_inputs(claimed)
+        if loaded is None:
+            self._fenced_finalize(claimed, failure_code=ScanFailureCode.GIT_NOT_FOUND)
+            return True
+        repo_ref, inputs = loaded
+        if not repo_ref.can_read:
+            self._fenced_finalize(claimed, failure_code=ScanFailureCode.NOT_READABLE)
+            return True
+
+        try:
+            source = self._resolve_clone_source(claimed, repo_ref)
+        except PipelineFailure as exc:
+            self._fenced_finalize(claimed, failure_code=exc.code)
+            return True
+
+        lease_lost = False
+        cancel_flag = False
+        done_event = threading.Event()
+        wake_seconds = min(max(0.05, self._settings.scan_lease_seconds / 3.0), 5.0)
+
+        def _set_cancel() -> None:
+            nonlocal cancel_flag
+            cancel_flag = True
+
+        def _heartbeat_loop() -> None:
+            nonlocal lease_lost
+            while not done_event.wait(wake_seconds):
+                if self._stop_event.is_set():
+                    break
+                try:
+                    if self._queue.cancel_requested(claimed):
+                        _set_cancel()
+                        break
+                    if not self._queue.heartbeat(claimed):
+                        lease_lost = True
+                        break
+                except Exception as exc:
+                    _log.warning(
+                        "scan.heartbeat.error",
+                        scan_id=str(claimed.scan_id),
+                        error_class=type(exc).__name__,
+                    )
+
+        hb_thread = threading.Thread(
+            target=_heartbeat_loop,
+            name=f"aiscp-hb-{claimed.scan_id}",
+            daemon=True,
+        )
+        hb_thread.start()
+
+        deadline = Deadline(
+            monotonic_deadline=self._mono_clock() + self._settings.scan_timeout_seconds,
+            should_stop=lambda: self._stop_event.is_set() or lease_lost or cancel_flag,
+            clock=self._mono_clock,
+        )
+
+        outcome: ScanOutcome | None = None
+        failure_code: ScanFailureCode | None = None
+        aborted_shutdown = False
+        try:
+            self._wait_test_hold(claimed, deadline, _set_cancel)
+            try:
+                outcome = self._pipeline.execute(inputs, source, deadline)
+            except PipelineFailure, ScanAborted:
+                raise
+            except Exception as exc:
+                _log.warning(
+                    "scan.worker.pipeline_error",
+                    scan_id=str(claimed.scan_id),
+                    error_class=type(exc).__name__,
+                )
+                failure_code = ScanFailureCode.ENGINE_ERROR
+        except PipelineFailure as exc:
+            failure_code = exc.code
+        except ScanAborted as exc:
+            if exc.reason == "shutdown":
+                aborted_shutdown = True
+            else:
+                failure_code = ScanFailureCode.SCAN_TIMEOUT
+        except Exception as exc:
+            _log.warning(
+                "scan.worker.unexpected_error",
+                scan_id=str(claimed.scan_id),
+                error_class=type(exc).__name__,
+            )
+            failure_code = ScanFailureCode.INTERNAL_ERROR
+        finally:
+            done_event.set()
+            hb_thread.join(timeout=5.0)
+
+        if lease_lost and not cancel_flag:
+            _log.warning(
+                "scan.finalize.lease_lost",
+                scan_id=str(claimed.scan_id),
+                attempt=claimed.attempt,
+            )
+            return True
+
+        if aborted_shutdown and not cancel_flag:
+            self._queue.release(claimed)
+            return True
+
+        self._fenced_finalize(claimed, outcome=outcome, failure_code=failure_code)
+        return True
+
+    def run_forever(self) -> None:
+        """Continuously recover and run queued scans until ``stop_event`` is set."""
+        while not self._stop_event.is_set():
+            processed = self.run_once()
+            if not processed:
+                self._stop_event.wait(self._settings.worker_poll_interval_seconds)

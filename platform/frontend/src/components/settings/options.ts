@@ -1,9 +1,9 @@
 import type { ProviderName, ScannerCategory, SeverityName } from "@/lib/api/settings";
 
 export const PROVIDERS: ReadonlyArray<{ value: ProviderName; label: string; placeholder: string }> = [
-  { value: "openai", label: "OpenAI", placeholder: "gpt-…" },
-  { value: "anthropic", label: "Anthropic", placeholder: "claude-…" },
-  { value: "gemini", label: "Google Gemini", placeholder: "gemini-…" },
+  { value: "openai", label: "OpenAI", placeholder: "gpt-4.1-mini" },
+  { value: "anthropic", label: "Anthropic", placeholder: "claude-sonnet-4-5" },
+  { value: "gemini", label: "Google Gemini", placeholder: "gemini-3.5-flash-lite" },
   { value: "openai_compatible", label: "OpenAI-compatible (Ollama, others)", placeholder: "llama3.1" },
 ];
 
@@ -23,10 +23,18 @@ export const SEVERITIES: ReadonlyArray<{ value: SeverityName; label: string; dot
   { value: "critical", label: "Critical", dot: "bg-severity-critical" },
 ];
 
-export const CATEGORIES: ReadonlyArray<{ value: ScannerCategory; label: string }> = [
-  { value: "sast", label: "SAST" },
+export const CATEGORIES: ReadonlyArray<{
+  value: ScannerCategory;
+  label: string;
+  helper?: string;
+}> = [
+  {
+    value: "sast",
+    label: "Code analysis (AI + pattern rules)",
+    helper: "Controls AI analysis and regex code-pattern rules",
+  },
   { value: "secrets", label: "Secrets" },
-  { value: "dependencies", label: "Dependencies" },
+  { value: "dependencies", label: "Dependencies", helper: "No dependency rules yet" },
 ];
 
 export const MAX_EXCLUDED_GLOBS = 50;

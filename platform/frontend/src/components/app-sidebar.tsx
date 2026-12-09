@@ -44,7 +44,7 @@ interface NavItem {
 export const MAIN_NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/repositories", label: "Repositories", icon: FolderGit2 },
-  { href: "/findings", label: "Findings", icon: ShieldAlert, soon: true },
+  { href: "/findings", label: "Findings", icon: ShieldAlert },
   { href: "/pipelines", label: "Pipelines", icon: Workflow, soon: true },
 ];
 const SETTINGS_NAV: NavItem = { href: "/settings", label: "Settings", icon: Settings };
@@ -56,6 +56,7 @@ export const PAGE_TITLES: Record<string, string> = Object.fromEntries(
 export function pageTitle(pathname: string): string {
   if (pathname in PAGE_TITLES) return PAGE_TITLES[pathname];
   if (pathname.startsWith("/repositories/")) return "Repository details";
+  if (pathname.startsWith("/findings/")) return "Finding details";
   return "";
 }
 

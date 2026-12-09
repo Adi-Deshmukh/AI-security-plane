@@ -81,6 +81,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Findings
+         * @description List tenant-scoped findings matching optional filter criteria.
+         */
+        get: operations["list_findings_api_v1_findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Findings Summary
+         * @description Return live open finding severities and status totals for the dashboard.
+         */
+        get: operations["get_findings_summary_api_v1_findings_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{finding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Finding
+         * @description Fetch full details, redacted evidence, and lifecycle history for one finding.
+         */
+        get: operations["get_finding_api_v1_findings__finding_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{finding_id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ignore Finding
+         * @description Mark a finding ignored with an operator-supplied reason.
+         */
+        post: operations["ignore_finding_api_v1_findings__finding_id__ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{finding_id}/unignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unignore Finding
+         * @description Restore an ignored finding to its previous lifecycle status.
+         */
+        post: operations["unignore_finding_api_v1_findings__finding_id__unignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -209,6 +309,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/repositories/{repository_id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Repository Scans
+         * @description List scan history for ``repository_id`` in newest-first order.
+         */
+        get: operations["list_repository_scans_api_v1_repositories__repository_id__scans_get"];
+        put?: never;
+        /**
+         * Trigger Scan
+         * @description Queue a scan for ``repository_id`` or return the active in-progress scan (D-03).
+         */
+        post: operations["trigger_scan_api_v1_repositories__repository_id__scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repositories/{repository_id}/sync": {
         parameters: {
             query?: never;
@@ -223,6 +347,66 @@ export interface paths {
          * @description Refresh repository metadata, default branch, permissions and last commit from GitHub.
          */
         post: operations["sync_repository_api_v1_repositories__repository_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scan
+         * @description Fetch scan status, counts, and bounded persisted file errors.
+         */
+        get: operations["get_scan_api_v1_scans__scan_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Scan
+         * @description Cancel a pending scan immediately (200) or signal a running scan (202).
+         */
+        post: operations["cancel_scan_api_v1_scans__scan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scan Report
+         * @description Generate a JSON or sanitized Markdown report for ``scan_id`` from PostgreSQL.
+         */
+        get: operations["get_scan_report_api_v1_scans__scan_id__report_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -383,6 +567,187 @@ export interface components {
         };
         /** @enum {string} */
         DatabaseStatus: "ok" | "error";
+        /**
+         * FindingDetailOut
+         * @description Detailed finding representation including redacted evidence and history.
+         */
+        FindingDetailOut: {
+            /** Category */
+            category: string;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Cwe */
+            cwe: string | null;
+            /** Description */
+            description: string;
+            /** End Line */
+            end_line: number | null;
+            /** Evidence */
+            evidence: string;
+            /** File Path */
+            file_path: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** First Seen Scan Id */
+            first_seen_scan_id: string | null;
+            /** History */
+            history: components["schemas"]["FindingHistoryOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ignored At */
+            ignored_at: string | null;
+            /** Ignored Reason */
+            ignored_reason: string | null;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Last Seen Scan Id */
+            last_seen_scan_id: string | null;
+            /** Line */
+            line: number;
+            /** Remediation */
+            remediation: string;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule Name */
+            rule_name: string;
+            /** Scanner */
+            scanner: string;
+            /** Severity */
+            severity: string;
+            /** Source Url */
+            source_url: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * FindingHistoryOut
+         * @description Single lifecycle transition entry ordered chronologically.
+         */
+        FindingHistoryOut: {
+            /**
+             * Actor
+             * @enum {string}
+             */
+            actor: "worker" | "user";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** From Status */
+            from_status: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Scan Id */
+            scan_id: string | null;
+            /** To Status */
+            to_status: string;
+        };
+        /**
+         * FindingListOut
+         * @description Paginated list of findings scoped to the caller's organization.
+         */
+        FindingListOut: {
+            /** Items */
+            items: components["schemas"]["FindingOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * FindingOut
+         * @description Summary finding row returned by list queries.
+         */
+        FindingOut: {
+            /** Category */
+            category: string;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Cwe */
+            cwe: string | null;
+            /** End Line */
+            end_line: number | null;
+            /** File Path */
+            file_path: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** First Seen Scan Id */
+            first_seen_scan_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Last Seen Scan Id */
+            last_seen_scan_id: string | null;
+            /** Line */
+            line: number;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule Name */
+            rule_name: string;
+            /** Scanner */
+            scanner: string;
+            /** Severity */
+            severity: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * FindingStatus
+         * @enum {string}
+         */
+        FindingStatus: "open" | "fixed" | "reopened" | "removed" | "ignored";
+        /**
+         * FindingSummaryOut
+         * @description Dashboard summary counters for live and historical organization findings.
+         */
+        FindingSummaryOut: {
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            /** Open By Severity */
+            open_by_severity: {
+                [key: string]: number;
+            };
+            /** Repositories With Open */
+            repositories_with_open: number;
+        };
         /** GitHubRepositoryCandidateOut */
         GitHubRepositoryCandidateOut: {
             /** Already Added */
@@ -477,6 +842,14 @@ export interface components {
             status: "ready" | "not_ready";
         };
         /**
+         * IgnoreFindingIn
+         * @description Request body for marking a finding as ignored.
+         */
+        IgnoreFindingIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
          * LoginRequest
          * @description Login body. The password is a ``SecretStr`` so it never appears in reprs or logs.
          */
@@ -494,6 +867,59 @@ export interface components {
         };
         /** @enum {string} */
         MigrationStatus: "ok" | "pending" | "error";
+        /**
+         * ReportFindingOut
+         * @description Sanitized finding entry included inside a scan report.
+         */
+        ReportFindingOut: {
+            /** Category */
+            category: string;
+            /** Cwe */
+            cwe: string | null;
+            /** Description */
+            description: string;
+            /** End Line */
+            end_line: number | null;
+            /** Evidence */
+            evidence: string;
+            /** File Path */
+            file_path: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line */
+            line: number;
+            /** Remediation */
+            remediation: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule Name */
+            rule_name: string;
+            /** Severity */
+            severity: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * ReportScannerOut
+         * @description Scanner metadata included in generated reports.
+         */
+        ReportScannerOut: {
+            /** Engine Version */
+            engine_version: string | null;
+            /**
+             * Kind
+             * @default regex pattern rules (AI analysis did not run)
+             * @enum {string}
+             */
+            kind: "hybrid llm + pattern rules" | "regex pattern rules (AI analysis did not run)";
+            /** Name */
+            name: string;
+            /** Ruleset Hash */
+            ruleset_hash: string | null;
+        };
         /** RepositoryCommitOut */
         RepositoryCommitOut: {
             /** Author */
@@ -562,11 +988,13 @@ export interface components {
             /** Is Private */
             is_private: boolean;
             last_commit?: components["schemas"]["RepositoryCommitOut"] | null;
+            /** Last Scan Ai Status */
+            last_scan_ai_status?: string | null;
             /**
              * Last Scan Status
-             * @constant
+             * @enum {string}
              */
-            last_scan_status: "not_scanned";
+            last_scan_status: "not_scanned" | "pending" | "running" | "completed" | "failed" | "cancelled";
             /** Last Scanned At */
             last_scanned_at?: string | null;
             /** Last Scanned Sha */
@@ -589,6 +1017,303 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * ScanAiAnalysisOut
+         * @description What the AI stage of the hybrid scanner did (quick task 261209-0o7). Never holds a key.
+         */
+        ScanAiAnalysisOut: {
+            /**
+             * Files Analyzed
+             * @default 0
+             */
+            files_analyzed: number;
+            /**
+             * Files Failed
+             * @default 0
+             */
+            files_failed: number;
+            /**
+             * Files Skipped
+             * @default 0
+             */
+            files_skipped: number;
+            /**
+             * Findings Rejected
+             * @default 0
+             */
+            findings_rejected: number;
+            /**
+             * Findings Reported
+             * @default 0
+             */
+            findings_reported: number;
+            /**
+             * Hints Confirmed
+             * @default 0
+             */
+            hints_confirmed: number;
+            /**
+             * Hints Rejected
+             * @default 0
+             */
+            hints_rejected: number;
+            /**
+             * Hints Unanswered
+             * @default 0
+             */
+            hints_unanswered: number;
+            /** Model */
+            model?: string | null;
+            /** Notices */
+            notices?: string[];
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * ScanCountsOut
+         * @description Summary counters exposed only once a scan completes.
+         */
+        ScanCountsOut: {
+            /** Critical */
+            critical: number;
+            /** Error Count */
+            error_count: number;
+            /** Files Scanned */
+            files_scanned: number;
+            /** Files Skipped */
+            files_skipped: number;
+            /** Findings */
+            findings: number;
+            /** Fixed */
+            fixed: number;
+            /** High */
+            high: number;
+            /** Info */
+            info: number;
+            /** Low */
+            low: number;
+            /** Medium */
+            medium: number;
+            /** New */
+            new: number;
+            /** Removed */
+            removed: number;
+            /** Reopened */
+            reopened: number;
+        };
+        /**
+         * ScanDetailOut
+         * @description Detailed scan response including bounded persisted per-file errors.
+         */
+        ScanDetailOut: {
+            ai_analysis?: components["schemas"]["ScanAiAnalysisOut"] | null;
+            /** Attempts */
+            attempts: number;
+            /** Before Sha */
+            before_sha: string | null;
+            /** Cancel Requested At */
+            cancel_requested_at: string | null;
+            /** Cancelled By Email */
+            cancelled_by_email: string | null;
+            /** Commit Sha */
+            commit_sha: string | null;
+            counts: components["schemas"]["ScanCountsOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Engine Version */
+            engine_version: string | null;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Fallback Reason */
+            fallback_reason: string | null;
+            /** File Errors */
+            file_errors: components["schemas"]["ScanFileErrorOut"][];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Mode */
+            mode: string | null;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Requested After Sha */
+            requested_after_sha: string | null;
+            /** Requested Before Sha */
+            requested_before_sha: string | null;
+            /** Requested Mode */
+            requested_mode: string;
+            /** Requeued At */
+            requeued_at: string | null;
+            /** Ruleset Hash */
+            ruleset_hash: string | null;
+            /** Scanner */
+            scanner: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * ScanFileErrorOut
+         * @description Per-file failure entry attached to a completed scan detail response.
+         */
+        ScanFileErrorOut: {
+            /** Code */
+            code: string;
+            /** File Path */
+            file_path: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ScanListOut
+         * @description Keyset-paginated list of scans for a repository.
+         */
+        ScanListOut: {
+            /** Items */
+            items: components["schemas"]["ScanOut"][];
+            /** Next Before */
+            next_before?: string | null;
+        };
+        /**
+         * ScanMode
+         * @enum {string}
+         */
+        ScanMode: "full" | "incremental";
+        /**
+         * ScanOut
+         * @description Public representation of a scan job without worker-internal fields.
+         */
+        ScanOut: {
+            ai_analysis?: components["schemas"]["ScanAiAnalysisOut"] | null;
+            /** Attempts */
+            attempts: number;
+            /** Before Sha */
+            before_sha: string | null;
+            /** Cancel Requested At */
+            cancel_requested_at: string | null;
+            /** Cancelled By Email */
+            cancelled_by_email: string | null;
+            /** Commit Sha */
+            commit_sha: string | null;
+            counts: components["schemas"]["ScanCountsOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Engine Version */
+            engine_version: string | null;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Fallback Reason */
+            fallback_reason: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Mode */
+            mode: string | null;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Requested After Sha */
+            requested_after_sha: string | null;
+            /** Requested Before Sha */
+            requested_before_sha: string | null;
+            /** Requested Mode */
+            requested_mode: string;
+            /** Requeued At */
+            requeued_at: string | null;
+            /** Ruleset Hash */
+            ruleset_hash: string | null;
+            /** Scanner */
+            scanner: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * ScanReportOut
+         * @description Structured scan report payload exported as JSON or rendered to Markdown.
+         */
+        ScanReportOut: {
+            /** Findings */
+            findings: components["schemas"]["ReportFindingOut"][];
+            /** Findings Complete */
+            findings_complete: boolean;
+            /** Findings Note */
+            findings_note: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Report Version
+             * @default 1
+             */
+            report_version: number;
+            scan: components["schemas"]["ScanOut"];
+            scanner: components["schemas"]["ReportScannerOut"];
+            summary: components["schemas"]["ScanCountsOut"] | null;
+        };
+        /**
+         * ScanTriggerIn
+         * @description Request body for triggering a full or incremental repository scan.
+         */
+        ScanTriggerIn: {
+            /** After Sha */
+            after_sha?: string | null;
+            /** Before Sha */
+            before_sha?: string | null;
+            /** @default full */
+            mode: components["schemas"]["ScanMode"];
+        };
+        /**
+         * ScanTriggerOut
+         * @description Response wrapper distinguishing newly created vs deduplicated active scans.
+         */
+        ScanTriggerOut: {
+            /** Created */
+            created: boolean;
+            scan: components["schemas"]["ScanOut"];
         };
         /** ScanningPreferencesOut */
         ScanningPreferencesOut: {
@@ -628,6 +1353,19 @@ export interface components {
             ai_provider: components["schemas"]["AIProviderConfigOut"] | null;
             github: components["schemas"]["CredentialMetadata"];
             scanning: components["schemas"]["ScanningPreferencesOut"];
+        };
+        /**
+         * Severity
+         * @enum {string}
+         */
+        Severity: "critical" | "high" | "medium" | "low" | "info";
+        /**
+         * UnignoreFindingIn
+         * @description Optional request body for restoring an ignored finding.
+         */
+        UnignoreFindingIn: {
+            /** Reason */
+            reason?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -752,6 +1490,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthState"];
+                };
+            };
+        };
+    };
+    list_findings_api_v1_findings_get: {
+        parameters: {
+            query?: {
+                repository_id?: string | null;
+                severity?: components["schemas"]["Severity"][] | null;
+                status?: components["schemas"]["FindingStatus"][] | null;
+                rule_id?: string | null;
+                scanner?: string | null;
+                new_in_scan?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_findings_summary_api_v1_findings_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingSummaryOut"];
+                };
+            };
+        };
+    };
+    get_finding_api_v1_findings__finding_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ignore_finding_api_v1_findings__finding_id__ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IgnoreFindingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unignore_finding_api_v1_findings__finding_id__unignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UnignoreFindingIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -987,6 +1884,75 @@ export interface operations {
             };
         };
     };
+    list_repository_scans_api_v1_repositories__repository_id__scans_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_scan_api_v1_repositories__repository_id__scans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanTriggerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanTriggerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sync_repository_api_v1_repositories__repository_id__sync_post: {
         parameters: {
             query?: never;
@@ -1005,6 +1971,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scan_api_v1_scans__scan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_scan_api_v1_scans__scan_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scan_report_api_v1_scans__scan_id__report_get: {
+        parameters: {
+            query?: {
+                format?: "json" | "markdown";
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanReportOut"];
                 };
             };
             /** @description Validation Error */
