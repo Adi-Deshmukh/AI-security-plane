@@ -687,3 +687,16 @@ def test_auto_publish_failure_keeps_fix_accepted_for_manual_retry(
     db_session.refresh(rem)
     assert rem.status == "accepted"
     assert github.pulls == {}
+
+
+def test_two_fixes_from_one_scan_get_separate_branches_and_prs(
+    pr_client: TestClient, db_session: Session, github: FakeGitHub
+) -> None:
+    """Regression: uuid7 ids of one scan share their timestamp prefix (dev-DB bug)."""
+    first = _seed(db_session, DEFAULT_ORGANIZATION_ID)
+    second = _seed(db_session, DEFAULT_ORGANIZATION_ID, repo_num=9104)
+    a = pr_client.post(_url(first)).json()
+    b = pr_client.post(_url(second)).json()
+    assert a["branch_name"] != b["branch_name"]
+    assert a["pr_number"] != b["pr_number"]
+    assert len(github.pulls) == 2

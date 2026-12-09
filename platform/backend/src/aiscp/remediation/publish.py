@@ -279,10 +279,20 @@ class PullRequestService:
             raise ConflictError("The fix targets a path the platform must not modify.")
 
         owner, name, base_branch = repo.owner, repo.name, repo.default_branch
-        branch = f"aiscp/fix-{finding.id.hex[:8]}-a{remediation.attempt_number}"
+        # uuid7: the leading hex digits are a timestamp shared by every row of one scan, so the
+        # branch is keyed on the remediation id's random tail (one branch per remediation).
+        branch = f"aiscp/fix-{remediation.id.hex[-12:]}-a{remediation.attempt_number}"
         if revision > 1:
             branch += f"-r{revision}"
         gh = self._client
+        owner_row = self._session.scalar(
+            select(RemediationPullRequest.remediation_id).where(
+                RemediationPullRequest.repository_id == repo.id,
+                RemediationPullRequest.branch_name == branch,
+            )
+        )
+        if owner_row is not None and owner_row != remediation.id:
+            raise ConflictError("The fix branch name is already used by another remediation.")
 
         if gh.get_branch_sha(token, owner, name, branch) is not None:
             pull = gh.find_pull_for_branch(token, owner, name, branch)
