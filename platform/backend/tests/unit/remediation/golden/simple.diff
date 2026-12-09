@@ -1,0 +1,11 @@
+--- a/src/app/config.py
++++ b/src/app/config.py
+@@ -2,7 +2,7 @@
+ import os
+ APP_NAME = "demo"
+ DEBUG = False
+-API_KEY = "AKIACANARYTEST000001"
++API_KEY = os.environ["API_KEY"]
+ TIMEOUT_SECONDS = 30
+ RETRIES = 3
+ LOG_LEVEL = "INFO"
