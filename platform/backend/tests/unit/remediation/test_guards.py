@@ -17,6 +17,9 @@ from aiscp.remediation.guards import (
     check_target_path,
     decode_original,
 )
+from aiscp.remediation.proposal import RemediationProposal
+from aiscp.remediation.window import build_window
+from aiscp.scanner.rules import default_ruleset
 
 Code = RemediationReasonCode
 
@@ -357,6 +360,37 @@ def test_bom_reattached_in_patched_bytes() -> None:
     assert result.patched_bytes.startswith(b"\xef\xbb\xbf")
     assert not result.patched_text.startswith("﻿")
     assert result.patched_bytes[3:] == result.patched_text.encode("utf-8")
+
+
+def test_real_window_and_proposal_types_satisfy_the_protocols() -> None:
+    text = _lines(30) + 'API_KEY = "AKIACANARYTEST000001"\n' + _lines(5)
+    window = build_window(
+        text,
+        finding_line=31,
+        finding_end_line=None,
+        context_lines=5,
+        max_span_lines=40,
+        secret_rules=tuple(r for r in default_ruleset() if r.is_secret),
+    )
+    assert 31 in window.masked_lines
+    proposal = RemediationProposal(
+        file_path="src/app.py",
+        start_line=31,
+        end_line=31,
+        replacement='API_KEY = os.environ["API_KEY"]',
+        explanation="Read the key from the environment.",
+    )
+    result = apply_and_guard(
+        original=DecodedOriginal(text=text, bom=False),
+        finding_path="src/app.py",
+        finding_line=31,
+        finding_end_line=31,
+        window=window,
+        proposal=proposal,
+        limits=LIMITS,
+    )
+    assert isinstance(result, GuardOk)
+    assert "AKIACANARYTEST000001" not in result.patched_text
 
 
 def test_every_rejected_code_except_schema_invalid_is_covered() -> None:
