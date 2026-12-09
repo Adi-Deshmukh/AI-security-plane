@@ -504,3 +504,43 @@ def test_remediation_lease_must_be_shorter_than_timeout(
 
     monkeypatch.setenv("AISCP_REMEDIATION_LEASE_SECONDS", "59")
     assert load_settings().remediation_lease_seconds == 59
+
+
+# -- public base URL for the CI push trigger (quick 261210-1uq) ---------------------------------
+
+
+def test_public_base_url_defaults_to_none_and_auto_install_on(valid_env: dict[str, str]) -> None:
+    settings = load_settings()
+    assert settings.public_base_url is None
+    assert settings.ci_auto_install is True
+
+
+@pytest.mark.parametrize(
+    "value", ["https://hooks.example.com", "https://hooks.example.com/", "http://127.0.0.1:8000"]
+)
+def test_public_base_url_accepts_origins(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("AISCP_PUBLIC_BASE_URL", value)
+    assert load_settings().public_base_url is not None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://hooks.example.com/api",
+        "https://user:pw@hooks.example.com",
+        "https://hooks.example.com/?q=1",
+        "https://hooks.example.com/#frag",
+        "ftp://hooks.example.com",
+        "not a url",
+    ],
+)
+def test_public_base_url_rejects_non_origins(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("AISCP_PUBLIC_BASE_URL", value)
+    with pytest.raises(ConfigError) as excinfo:
+        load_settings()
+    assert "public_base_url" in str(excinfo.value).lower()
+    assert "pw@" not in str(excinfo.value)
