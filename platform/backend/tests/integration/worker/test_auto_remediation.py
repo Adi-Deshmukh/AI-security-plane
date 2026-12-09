@@ -372,10 +372,11 @@ def test_queue_auto_for_findings_respects_cap_and_order(
     assert len(rows) == 25
     by_id = {row.finding_id: row for row in rows}
     with committed_session_factory() as session:
-        queued_severities = {
-            session.get(Finding, fid).severity
-            for fid in by_id  # type: ignore[union-attr]
-        }
+        queued_severities: set[str] = set()
+        for fid in by_id:
+            finding_row = session.get(Finding, fid)
+            assert finding_row is not None
+            queued_severities.add(finding_row.severity)
     assert "critical" in queued_severities
 
 
