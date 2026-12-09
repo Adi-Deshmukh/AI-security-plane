@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Phase 3 Plans 03-01..03-11 Tasks 1-2 implemented and automated gates passed (migration head 0004_scans_findings). Blocking checkpoint: 03-11 Task 3 operator verification against a real GitHub repository before closing Phase 3."
-last_updated: "2026-12-09T10:21:45.216Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-12-09T10:30:14.896Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 33
-  completed_plans: 24
+  completed_plans: 25
   percent: 50
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 4 (AI Remediation) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: Ready to execute
 Last activity: 2026-12-09
 
-Progress: [███████░░░] 73%
+Progress: [████████░░] 76%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [███████░░░] 73%
 | Phase 01 P09 | 45min | 2 tasks | 20 files |
 | Phase 01 P10 | ~75min | 3 of 3 tasks (operator walkthrough approved) | 29 files |
 | Phase 04 P01 | 15min | 2 tasks | 14 files |
+| Phase 04 P02 | 20 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,8 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-01: Remediation statuses/reason codes/check names are lowercase snake_case in DB and API
 - [Phase 04]: 04-01: RemediationLifecycle is session-free; worker (start/requeue/propose/reject/fail) and operator (accept/dismiss/supersede) methods are separate
 - [Phase 04]: 04-01: Remediation.checks uses JSONB(none_as_null=True) so Python None cannot bypass patch_states_require_diff
+- [Phase 04]: 04-02: build_window masks the whole file before slicing; WindowError codes finding_line_out_of_range / finding_span_too_large map to apply_mismatch / size_limit in the worker
+- [Phase 04]: 04-02: parse_proposal is strict (extra=forbid, strict types); every malformed reply maps to schema_invalid with no model text and no retry
 
 ### Pending Todos
 
@@ -141,6 +144,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-09T10:20:53.630Z
-Stopped at: Phase 3 Plans 03-01..03-11 Tasks 1-2 implemented and automated gates passed (migration head 0004_scans_findings). Blocking checkpoint: 03-11 Task 3 operator verification against a real GitHub repository before closing Phase 3.
+Last session: 2026-12-09T10:30:14.890Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
