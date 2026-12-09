@@ -1,7 +1,8 @@
 """Auto-accept a statically proven proposal and open its PR (quick 261209-u41).
 
 Runs in the worker after a proposal is stored. The decision is deterministic platform policy,
-never the model's: every static check must have PASSED. The PR is opened by the platform, but
+never the model's: no check FAILED, and patch guards plus the static re-scan PASSED (see
+``checks_allow_auto_publish``). The PR is opened by the platform, but
 merging always needs an operator click (``PullRequestService.merge``). Any publish failure is
 logged with a fixed event; the fix stays accepted, and the operator can press
 "Create pull request" to retry.
@@ -26,7 +27,7 @@ from aiscp.remediation.codes import RemediationState
 from aiscp.remediation.lifecycle import RemediationLifecycle
 from aiscp.remediation.models import Remediation
 from aiscp.remediation.publish import PullRequestService
-from aiscp.remediation.schemas import checks_all_passed
+from aiscp.remediation.schemas import checks_allow_auto_publish
 
 _log = structlog.get_logger(__name__)
 
@@ -54,7 +55,7 @@ def auto_accept_and_publish(
         if (
             remediation is None
             or remediation.status != RemediationState.PROPOSED.value
-            or not checks_all_passed(remediation.checks)
+            or not checks_allow_auto_publish(remediation.checks)
         ):
             return False
         RemediationLifecycle().auto_accept(remediation)
@@ -68,7 +69,7 @@ def auto_accept_and_publish(
                 "remediation_id": str(remediation.id),
                 "finding_id": str(remediation.finding_id),
                 "auto": True,
-                "policy": "all_static_checks_passed",
+                "policy": "required_static_checks_passed",
             },
         )
         session.commit()

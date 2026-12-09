@@ -10,13 +10,14 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ValidationError
 
 from aiscp.remediation.codes import (
     CHECKS_SCHEMA_VERSION,
     VALIDATION_NOTICE,
+    CheckName,
     CheckResult,
     RemediationState,
 )
@@ -76,16 +77,26 @@ def checks_allow_accept(raw: Mapping[str, Any] | None) -> bool:
     return all(check.result != CheckResult.FAILED.value for check in parsed.checks)
 
 
-def checks_all_passed(raw: Mapping[str, Any] | None) -> bool:
-    """True only when every stored check PASSED: deterministic proof, eligible for auto-accept.
+_AUTO_PUBLISH_REQUIRED_PASSED: Final = frozenset(
+    {CheckName.PATCH_GUARDS.value, CheckName.NEW_FINDINGS.value}
+)
 
-    NOT_APPLICABLE (e.g. the originating rule could not be re-run for an LLM finding) is not
-    proof, so such proposals stay for a human to accept.
+
+def checks_allow_auto_publish(raw: Mapping[str, Any] | None) -> bool:
+    """Platform policy for auto-accepting a fix and opening its PR (quick 261209-x2e).
+
+    No check may have FAILED, and the deterministic patch guards and the static re-scan must
+    both have PASSED. ``originating_rule`` may be NOT_APPLICABLE: AI-detected findings have
+    no rule to re-run. The PR body then labels that check as not verified. Merging always
+    needs an operator.
     """
     parsed = parse_checks(raw)
     if parsed is None or not parsed.checks:
         return False
-    return all(check.result == CheckResult.PASSED.value for check in parsed.checks)
+    if any(check.result == CheckResult.FAILED.value for check in parsed.checks):
+        return False
+    passed = {c.name for c in parsed.checks if c.result == CheckResult.PASSED.value}
+    return passed >= _AUTO_PUBLISH_REQUIRED_PASSED
 
 
 class RemediationOut(BaseModel):

@@ -33,6 +33,14 @@ def _clean(text: str, limit: int) -> str:
     return kept
 
 
+def _acceptance(remediation: Remediation) -> str:
+    # The worker's auto-accept records no human decider (quick 261209-x2e). The FK is also
+    # SET NULL when a user is deleted, so the wording claims only what is recorded.
+    if remediation.decided_by is None:
+        return "accepted by platform policy; no operator review is recorded"
+    return "reviewed and accepted by an operator"
+
+
 def build_title(finding: Finding) -> str:
     title = f"fix(security): {finding.rule_id} in {finding.file_path}"
     return _clean(title, _MAX_TITLE).replace("\n", " ")
@@ -50,7 +58,7 @@ def build_pr_body(remediation: Remediation, finding: Finding) -> str:
         f"- **Scanned commit:** `{remediation.commit_sha}`",
         f"- **Reviewed diff sha256:** `{remediation.diff_sha256}`",
         "",
-        "### Explanation (AI-generated, reviewed and accepted by an operator)",
+        f"### Explanation (AI-generated, {_acceptance(remediation)})",
         "",
     ]
     explanation = _clean(
@@ -60,7 +68,11 @@ def build_pr_body(remediation: Remediation, finding: Finding) -> str:
     lines += ["", "### Static checks", ""]
     parsed = parse_checks(remediation.checks)
     for check in parsed.checks if parsed is not None else []:
-        lines.append(f"- {_CHECK_LABELS.get(check.name, check.name)}: **{check.result.upper()}**")
+        result = check.result.upper()
+        if check.name == "originating_rule" and check.result == "not_applicable":
+            # AI-detected finding: no deterministic rule exists to confirm the issue is gone.
+            result = "NOT VERIFIED (no deterministic rule exists for this AI-detected finding)"
+        lines.append(f"- {_CHECK_LABELS.get(check.name, check.name)}: **{result}**")
     lines += [
         "",
         f"> **Not sandbox-validated.** {VALIDATION_NOTICE} The checks above are static only.",

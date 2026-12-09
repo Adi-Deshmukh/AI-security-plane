@@ -356,9 +356,11 @@ def _audit(db: Session, action: AuditAction) -> list[AuditEvent]:
 
 
 def test_publish_commits_fix_on_fresh_branch_and_opens_pr(
-    pr_client: TestClient, db_session: Session, github: FakeGitHub
+    pr_client: TestClient, db_session: Session, github: FakeGitHub, admin: User
 ) -> None:
     rem = _seed(db_session, DEFAULT_ORGANIZATION_ID)
+    rem.decided_by = admin.id  # an operator accepted this fix
+    db_session.commit()
     main_before = github.branches["main"]
 
     resp = pr_client.post(_url(rem))
@@ -378,6 +380,7 @@ def test_publish_commits_fix_on_fresh_branch_and_opens_pr(
     assert github.branches["main"] == main_before
     pr = github.pulls[1]
     assert "Not sandbox-validated" in pr["body"]
+    assert "accepted by an operator" in pr["body"]
     assert "@​octo" in pr["body"]
     assert "<script>" not in pr["body"]
     assert TOKEN not in resp.text
@@ -664,12 +667,48 @@ def test_auto_publish_accepts_fully_passing_proposal_and_opens_pr(
     assert pr_client.post(_url(rem, "/merge")).json()["status"] == "merged"
 
 
-def test_auto_publish_skips_not_applicable_checks(
+def test_auto_publish_opens_pr_when_originating_rule_not_applicable(
     pr_client: TestClient, db_session: Session, github: FakeGitHub, api_settings: Settings
 ) -> None:
+    """Quick 261209-x2e: AI-detected findings have no rule to re-run, but still get a PR.
+
+    The PR body must say plainly that the original issue was not re-verified and that the
+    platform, not an operator, accepted the fix.
+    """
     rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
     checks = _checks()
-    checks["checks"][1]["result"] = "not_applicable"
+    checks["checks"][1] = {
+        "name": "originating_rule",
+        "result": "not_applicable",
+        "rule_id": None,
+        "line": None,
+    }
+    rem.checks = checks
+    db_session.commit()
+    assert _auto(db_session, api_settings, github, rem) is True
+    db_session.refresh(rem)
+    assert rem.status == "accepted"
+    body = github.pulls[1]["body"]
+    assert "NOT VERIFIED" in body
+    assert "no operator review is recorded" in body
+    assert "accepted by an operator" not in body
+    assert github.tree("main")[PATH] == ORIGINAL
+    accepted = _audit(db_session, AuditAction.REMEDIATION_ACCEPTED)
+    assert accepted[-1].metadata_["policy"] == "required_static_checks_passed"
+
+
+@pytest.mark.parametrize("check_index", [0, 2])
+def test_auto_publish_requires_patch_guards_and_rescan_passed(
+    pr_client: TestClient,
+    db_session: Session,
+    github: FakeGitHub,
+    api_settings: Settings,
+    check_index: int,
+) -> None:
+    """NOT_APPLICABLE patch guards or re-scan is not proof: the fix waits for an operator."""
+    rem = _seed(db_session, DEFAULT_ORGANIZATION_ID, status="proposed")
+    checks = _checks()
+    checks["checks"][check_index]["result"] = "not_applicable"
     rem.checks = checks
     db_session.commit()
     assert _auto(db_session, api_settings, github, rem) is False
