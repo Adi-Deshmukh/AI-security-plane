@@ -106,3 +106,14 @@ def test_init_idempotent_and_advance_pushes_incremental_commit(
 
     commit_count = _git_out(bare_dir, "rev-list", "--count", "refs/heads/main")
     assert commit_count == "2"
+
+    # Quick 261209-aut: a second advance adds the SQL-injection file the remediation E2E uses.
+    rc = main(["advance-remediation", "--work-dir", str(work_dir)])
+    assert rc == 0
+    adv2_out = json.loads(capsys.readouterr().out)
+    assert adv2_out["head_sha"] != adv_out["head_sha"]
+    legacy = work_dir / "app" / "legacy.py"
+    assert legacy.exists()
+    assert "cursor.execute" in legacy.read_text(encoding="utf-8")
+    assert _git_out(bare_dir, "rev-parse", "refs/heads/main") == adv2_out["head_sha"]
+    assert _git_out(bare_dir, "rev-list", "--count", "refs/heads/main") == "3"
