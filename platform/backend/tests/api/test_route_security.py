@@ -21,6 +21,9 @@ PUBLIC: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/health/live"),
         ("GET", "/api/v1/health/ready"),
         ("POST", "/api/v1/auth/login"),
+        # Quick 261210-1uq: authenticated by the per-repository bearer trigger token instead
+        # of a session (tests/api/test_ci_push_api.py proves it 401s without a valid token).
+        ("POST", "/api/v1/ci/push"),
     }
 )
 # Public routes that must already be mounted (extended as routers land).

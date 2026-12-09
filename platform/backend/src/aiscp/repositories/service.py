@@ -102,6 +102,11 @@ def _to_out(row: Repository) -> RepositoryOut:
     )
 
 
+def repository_out(row: Repository) -> RepositoryOut:
+    """Public mapping of a repository row to its response schema (secret-free)."""
+    return _to_out(row)
+
+
 def _rate_limited(exc: ProviderRateLimitedError) -> TooManyRequestsError:
     """Map a provider throttle to a 429 problem. Nothing is persisted for it (WR-02)."""
     return TooManyRequestsError(

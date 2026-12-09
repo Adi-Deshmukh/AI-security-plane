@@ -7,7 +7,7 @@ contextvars propagate to the endpoint.
 import re
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Final
 
 import structlog
@@ -95,9 +95,19 @@ def _host_without_port(raw: str) -> str:
 class TrustedHostProblemMiddleware:
     """Reject requests whose Host header is not allowed with a 400 problem document."""
 
-    def __init__(self, app: ASGIApp, *, allowed_hosts: Sequence[str]) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        allowed_hosts: Sequence[str],
+        path_scoped_hosts: Mapping[str, frozenset[str]] | None = None,
+    ) -> None:
+        """``path_scoped_hosts``: exact host -> the only exact paths that host may reach."""
         self.app = app
         self.allowed_hosts = [host.lower() for host in allowed_hosts]
+        self.path_scoped_hosts = {
+            host.lower(): paths for host, paths in (path_scoped_hosts or {}).items()
+        }
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in {"http", "websocket"}:
@@ -105,6 +115,9 @@ class TrustedHostProblemMiddleware:
             return
         host = _host_without_port(Headers(scope=scope).get("host", ""))
         if host and any(_host_matches(host, pattern) for pattern in self.allowed_hosts):
+            await self.app(scope, receive, send)
+            return
+        if host and scope.get("path") in self.path_scoped_hosts.get(host, frozenset()):
             await self.app(scope, receive, send)
             return
         _log.warning("host_rejected")

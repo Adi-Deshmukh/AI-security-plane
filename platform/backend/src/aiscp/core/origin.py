@@ -49,17 +49,27 @@ def request_origin(headers: Headers) -> str | None:
 class OriginCheckMiddleware:
     """Reject unsafe ``/api/`` requests whose Origin (or Referer) is not allow-listed."""
 
-    def __init__(self, app: ASGIApp, *, allowed_origins: Sequence[str]) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        allowed_origins: Sequence[str],
+        exempt_paths: frozenset[str] = frozenset(),
+    ) -> None:
+        """``exempt_paths``: exact paths authenticated by a bearer token, never by a cookie
+        (so not CSRF-able); non-browser callers such as GitHub Actions send no Origin."""
         self.app = app
         self.allowed_origins = frozenset(
             origin.strip().rstrip("/").lower() for origin in allowed_origins
         )
+        self.exempt_paths = exempt_paths
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
             or scope["method"] not in UNSAFE_METHODS
             or not scope["path"].startswith(API_PATH_PREFIX)
+            or scope["path"] in self.exempt_paths
         ):
             await self.app(scope, receive, send)
             return
