@@ -150,6 +150,7 @@ Recent decisions affecting current work:
 | 261208-nos | Fix Phase 2 review warnings Phase 3 depends on | WR-01, WR-02, WR-03, WR-09, WR-10 | 23e2a02, 6c1801d, 4dc04ab, 57c94ad, ddb128b, 3775c52, e6e1113, 1614a54 | complete: backend 621, frontend 109, e2e 11/11 smoke + 2/2 Playwright; adds migration 0003 (Phase 3 uses 0004); WR-04..08 + IN-* open |
 | 261209-aut | Automatically generate AI fix proposals after scans | scan-finalize auto-queue (new/reopened only, cap 25/scan), manual Propose button removed | cb650d5, 2c7678a, bb86d72, 4e384b9, 79e373f, e27aebc, abae3d1 | complete: backend 1532 passed (1 unrelated latency-budget flake under load), frontend 196 passed, e2e 3/3 specs passed |
 | 261209-u41 | Publish accepted fixes as PRs; operator Merge; branch cleanup | branch from fresh base, reviewed-diff re-apply proof, sha-guarded squash merge, conflict rebuild, update-branch, branch delete; ADR 0009, migration 0008 | 4fed210, a41257f | complete: backend gates green (PR API 16/16, migrations 22/22), frontend 202 passed; e2e not run (dev servers on 8000/3000); not verified on real GitHub |
+| 261209-x2e | Auto-fix backlog + auto-PR for AI-detected findings | scans queue never-attempted open findings after new/reopened (cap per scan, skip reasons logged); auto-publish allows N/A originating rule when guards + re-scan PASSED; honest PR body | 1f73054, c30e813, 56ba6e3 | complete: backend 1568 passed, mypy/ruff clean, frontend remediation 55/55; not verified live (API/worker restart pending) |
 
 ## Deferred Items
 
