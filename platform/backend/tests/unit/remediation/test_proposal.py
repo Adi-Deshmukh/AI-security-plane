@@ -59,7 +59,7 @@ def test_proposal_is_frozen() -> None:
     result = parse_proposal(json.dumps(VALID))
     assert isinstance(result, RemediationProposal)
     with pytest.raises(ValueError, match="frozen"):
-        result.start_line = 1
+        result.start_line = 1  # type: ignore[misc]
 
 
 @pytest.mark.parametrize(
