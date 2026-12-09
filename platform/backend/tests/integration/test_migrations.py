@@ -35,6 +35,7 @@ EXPECTED_TABLES = {
     "findings",
     "finding_history",
     "remediations",
+    "remediation_pull_requests",
 }
 # Tables that are not owned by a single tenant.
 NON_TENANT_TABLES = {"organizations", "users"}
@@ -595,6 +596,41 @@ def test_0007_remediations_round_trip(
         run_alembic(migrated_database, "upgrade", "head")
         with raw_engine.begin() as conn:
             conn.execute(text("DELETE FROM repositories WHERE id = :id"), {"id": repo_id})
+            conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only"))
+            conn.execute(text("DELETE FROM audit_events WHERE id = :id"), {"id": audit_id})
+            conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only"))
+
+
+def test_0008_remediation_pull_requests_round_trip(
+    migrated_database: str, raw_engine: Engine, default_org_id: uuid.UUID
+) -> None:
+    """0008 creates remediation_pull_requests; downgrade keeps PR audit history NOT VALID."""
+    audit_id = uuid.uuid7()
+    with raw_engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO audit_events (id, organization_id, action, target_type) "
+                "VALUES (:id, :org, 'remediation.pr_merged', 'remediation')"
+            ),
+            {"id": audit_id, "org": default_org_id},
+        )
+    try:
+        run_alembic(migrated_database, "downgrade", "0007")
+        assert "remediation_pull_requests" not in _public_tables(raw_engine)
+        with pytest.raises(IntegrityError), raw_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO audit_events (id, organization_id, action) "
+                    "VALUES (:id, :org, 'remediation.pr_opened')"
+                ),
+                {"id": uuid.uuid7(), "org": default_org_id},
+            )
+        run_alembic(migrated_database, "upgrade", "head")
+        assert "remediation_pull_requests" in _public_tables(raw_engine)
+        run_alembic(migrated_database, "check")
+    finally:
+        run_alembic(migrated_database, "upgrade", "head")
+        with raw_engine.begin() as conn:
             conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only"))
             conn.execute(text("DELETE FROM audit_events WHERE id = :id"), {"id": audit_id})
             conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only"))

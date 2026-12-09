@@ -273,10 +273,11 @@ class GitHubClient:
         token: SecretStr,
         *,
         params: Mapping[str, str | int] | None = None,
+        json: Mapping[str, Any] | None = None,
     ) -> httpx.Response:
         headers = self._headers(token)
         try:
-            response = client.request(method, path, headers=headers, params=params)
+            response = client.request(method, path, headers=headers, params=params, json=json)
         except UnicodeError:
             # Never log the exception: its message can quote request text.
             _log.warning("github_api_request_encoding_error", path=path)

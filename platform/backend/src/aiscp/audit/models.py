@@ -42,6 +42,10 @@ class AuditAction(StrEnum):
     REMEDIATION_FAILED = "remediation.failed"
     REMEDIATION_ACCEPTED = "remediation.accepted"
     REMEDIATION_DISMISSED = "remediation.dismissed"
+    REMEDIATION_PR_OPENED = "remediation.pr_opened"
+    REMEDIATION_PR_REBUILT = "remediation.pr_rebuilt"
+    REMEDIATION_PR_MERGED = "remediation.pr_merged"
+    REMEDIATION_PR_CLOSED = "remediation.pr_closed"
 
 
 class AuditEvent(CreatedAtMixin, Base):
