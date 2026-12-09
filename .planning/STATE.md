@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-12-09T11:03:25.566Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-12-09T11:18:20.266Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 33
-  completed_plans: 27
+  completed_plans: 28
   percent: 50
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 4 (AI Remediation) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
 Last activity: 2026-12-09
 
-Progress: [████████░░] 82%
+Progress: [█████████░] 85%
 
 ## Performance Metrics
 
@@ -65,6 +65,7 @@ Progress: [████████░░] 82%
 | Phase 04 P02 | 20 min | 2 tasks | 6 files |
 | Phase 04 P03 | 35m | 2 tasks | 7 files |
 | Phase 04 P04 | 30m | 2 tasks | 7 files |
+| Phase 04 P05 | 35m | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,8 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-02: parse_proposal is strict (extra=forbid, strict types); every malformed reply maps to schema_invalid with no model text and no retry
 - [Phase 04]: 04-03: static re-scan threshold = remediation_new_finding_fail_severity (default low); engine error/abort -> failed, never passed; ending-only diff -> DiffEmpty (no_op)
 - [Phase 04]: 04-04: API AI-configured check is presence-only (no decryption); lock order finding -> remediation for request/regenerate and accept/dismiss; supersede+insert in one savepoint
+- [Phase 04]: RemediationQueue is a parallel class to JobQueue (worker/queue.py unchanged); is_owned locks finding then remediation, claim/recover use SKIP LOCKED on the remediation row only
+- [Phase 04]: read_finding_blob reads one blob from git objects only; symlink/submodule entries returned without reading; oversize -> SourceTooLarge, git errors -> SourceUnavailable (error_class only logged)
 
 ### Pending Todos
 
@@ -148,6 +151,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-09T11:03:25.558Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-12-09T11:18:20.258Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None

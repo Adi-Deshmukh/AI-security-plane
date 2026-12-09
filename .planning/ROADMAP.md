@@ -102,7 +102,7 @@ Plans:
 - [x] 04-02-PLAN.md — Pure input side: redacted context window, hardened prompt, strict proposal parser (W2)
 - [x] 04-03-PLAN.md — Pure output side: deterministic patch guards, platform-built diff + sha256, static re-scan (W2)
 - [x] 04-04-PLAN.md — API slice: request/regenerate (cap), list/get, accept/dismiss; tenant-scoped, CSRF, audited (W2)
-- [ ] 04-05-PLAN.md — Worker infrastructure: parallel RemediationQueue (SKIP LOCKED/lease/fencing) + single-blob git reader (W2)
+- [x] 04-05-PLAN.md — Worker infrastructure: parallel RemediationQueue (SKIP LOCKED/lease/fencing) + single-blob git reader (W2)
 - [ ] 04-06-PLAN.md — RemediationWorker pipeline + alternating `aiscp worker` loop; backend happy-path slice test (W3)
 - [ ] 04-07-PLAN.md — Frontend data layer + leaf components: hooks/polling, reason copy, status badge, unified diff, checks list, notice (W3)
 - [ ] 04-08-PLAN.md — AI Fix Proposal card on finding detail: states, actions, dialogs, history (W4)
@@ -146,6 +146,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Application Foundation | 10/10 | Complete | 2026-12-08 |
 | 2. GitHub Repositories & Pipeline Core | 2/TBD | In progress (Repositories complete; Pipelines pending) | - |
 | 3. Scanning & Findings Dashboard | 10/11 | Verifying (`03-11` Task 3 operator real-GitHub check pending) | - |
-| 4. AI Remediation | 4/10 | In Progress|  |
+| 4. AI Remediation | 5/10 | In Progress|  |
 | 5. Remediation Pull Requests | 0/TBD | Not started | - |
 | 6. CI Scan Automation | 0/TBD | Not started | - |
