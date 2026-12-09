@@ -276,6 +276,7 @@ def _seed_finding(
     severity: str = "high",
     file_path: str = "src/app.py",
     line: int = 1,
+    status: str = "open",
 ) -> uuid.UUID:
     finding_id = uuid.uuid7()
     with factory() as session:
@@ -300,7 +301,7 @@ def _seed_finding(
                 commit_sha="a" * 40,
                 first_seen_at=NOW,
                 last_seen_at=NOW,
-                status="open",
+                status=status,
                 status_changed_at=NOW,
             )
         )
@@ -364,7 +365,7 @@ def test_queue_auto_for_findings_respects_cap_and_order(
     ]
     with committed_session_factory() as session:
         queued = RemediationService(session, auto_settings).queue_auto_for_findings(
-            repo.organization_id, ids, scan_id=uuid.uuid7()
+            repo.organization_id, ids, scan_id=uuid.uuid7(), repository_id=repo.id
         )
         session.commit()
     assert queued == 25
@@ -394,7 +395,7 @@ def test_queue_auto_skips_reviewed_or_active_current_attempt(
     _seed_attempt(committed_session_factory, repo, finding_id, 1, status)
     with committed_session_factory() as session:
         queued = RemediationService(session, auto_settings).queue_auto_for_findings(
-            repo.organization_id, [finding_id], scan_id=uuid.uuid7()
+            repo.organization_id, [finding_id], scan_id=uuid.uuid7(), repository_id=repo.id
         )
         session.commit()
     assert queued == 0
@@ -416,9 +417,98 @@ def test_queue_auto_skips_denied_paths_and_attempt_cap(
 
     with committed_session_factory() as session:
         queued = RemediationService(session, auto_settings).queue_auto_for_findings(
-            repo.organization_id, [denied, capped], scan_id=uuid.uuid7()
+            repo.organization_id, [denied, capped], scan_id=uuid.uuid7(), repository_id=repo.id
         )
         session.commit()
     assert queued == 0
     rows = _remediations(committed_session_factory, repo.id)
     assert {row.finding_id for row in rows} == {capped}
+
+
+# -- quick 261209-x2e: backlog of open findings that never had an attempt ---------------------
+
+
+def test_rescan_queues_open_findings_that_never_had_an_attempt(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    seeded_repo: tuple[Scope, Repository, str],
+    ai_config: Callable[[Scope], None],
+    default_org_id: uuid.UUID,
+) -> None:
+    """Regression (dev DB): findings first seen before auto-queue existed were never proposed.
+
+    The first scan runs with no AI configured, so its new findings get no attempt. Once AI is
+    configured, the next scan has nothing new but must still queue those stranded findings.
+    """
+    scope, repo, _sha = seeded_repo
+    with committed_session_factory() as session:
+        row = AIProviderConfigRepository(session).get(default_org_id)
+        if row is not None:
+            session.delete(row)
+            session.commit()
+    _trigger(committed_session_factory, auto_settings, scope, repo.id)
+    assert _scan_worker(auto_settings, committed_session_factory).run_once() is True
+    assert _remediations(committed_session_factory, repo.id) == []
+
+    ai_config(scope)
+    _trigger(committed_session_factory, auto_settings, scope, repo.id)
+    assert _scan_worker(auto_settings, committed_session_factory).run_once() is True
+    rows = _remediations(committed_session_factory, repo.id)
+    assert len(rows) >= 1
+    assert all(row.status == RemediationState.QUEUED.value for row in rows)
+
+
+def test_backlog_only_takes_open_findings_with_no_attempt_in_this_repo(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    seeded_repo: tuple[Scope, Repository, str],
+    committed_repository: Callable[..., tuple[Scope, Repository]],
+    ai_config: Callable[[Scope], None],
+) -> None:
+    scope, repo, _sha = seeded_repo
+    ai_config(scope)
+    untouched = _seed_finding(committed_session_factory, repo, file_path="src/a.py")
+    tried = _seed_finding(committed_session_factory, repo, file_path="src/b.py")
+    _seed_attempt(committed_session_factory, repo, tried, 1, "rejected")
+    _seed_finding(committed_session_factory, repo, file_path="src/c.py", status="fixed")
+    _other_scope, other_repo = committed_repository(name="auto-rem-other")
+    _seed_finding(committed_session_factory, other_repo, file_path="src/d.py")
+
+    with committed_session_factory() as session:
+        queued = RemediationService(session, auto_settings).queue_auto_for_findings(
+            repo.organization_id, [], scan_id=uuid.uuid7(), repository_id=repo.id
+        )
+        session.commit()
+    assert queued == 1
+    queued_rows = [
+        row
+        for row in _remediations(committed_session_factory, repo.id)
+        if row.status == RemediationState.QUEUED.value
+    ]
+    assert [row.finding_id for row in queued_rows] == [untouched]
+    assert _remediations(committed_session_factory, other_repo.id) == []
+
+
+def test_new_findings_take_the_cap_before_the_backlog(
+    auto_settings: Settings,
+    committed_session_factory: SessionFactory,
+    seeded_repo: tuple[Scope, Repository, str],
+    ai_config: Callable[[Scope], None],
+) -> None:
+    scope, repo, _sha = seeded_repo
+    ai_config(scope)
+    settings = auto_settings.model_copy(update={"remediation_auto_max_per_scan": 2})
+    new_low = _seed_finding(committed_session_factory, repo, severity="low", line=1)
+    backlog = [
+        _seed_finding(committed_session_factory, repo, severity="critical", line=10 + i)
+        for i in range(3)
+    ]
+    with committed_session_factory() as session:
+        queued = RemediationService(session, settings).queue_auto_for_findings(
+            repo.organization_id, [new_low], scan_id=uuid.uuid7(), repository_id=repo.id
+        )
+        session.commit()
+    assert queued == 2
+    queued_ids = {row.finding_id for row in _remediations(committed_session_factory, repo.id)}
+    assert new_low in queued_ids
+    assert len(queued_ids & set(backlog)) == 1

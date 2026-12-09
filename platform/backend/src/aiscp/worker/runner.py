@@ -170,11 +170,12 @@ class ScanWorker:
             session.commit()
 
     def _queue_auto_remediations(self, session: Session, scan: Scan) -> None:
-        """Queue fix proposals for findings first seen or reopened by this completed scan.
+        """Queue fix proposals after this completed scan.
 
         History rows for this scan with ``to_status`` open/reopened are exactly the reconcile
-        transitions for new findings (from null) and reopened ones (from fixed/removed);
-        still-open findings write no history and are therefore never re-queued.
+        transitions for new findings (from null) and reopened ones (from fixed/removed); they
+        go first. The service then adds the repository's open findings that never had an
+        attempt (quick 261209-x2e), so a scan with nothing new still drains that backlog.
         """
         finding_ids = list(
             session.scalars(
@@ -186,10 +187,8 @@ class ScanWorker:
                 .distinct()
             )
         )
-        if not finding_ids:
-            return
         queued = RemediationService(session, self._settings).queue_auto_for_findings(
-            scan.organization_id, finding_ids, scan_id=scan.id
+            scan.organization_id, finding_ids, scan_id=scan.id, repository_id=scan.repository_id
         )
         _log.info(
             "remediation.auto.queued",

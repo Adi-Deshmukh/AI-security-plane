@@ -10,8 +10,10 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Final
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -31,6 +33,21 @@ from aiscp.repositories.repository import RepositoryRepository
 from aiscp.scanner.files import is_excluded
 from aiscp.settings.models import CredentialKind
 from aiscp.settings.repository import AIProviderConfigRepository, CredentialRepository
+
+_log = structlog.get_logger(__name__)
+
+
+class AutoSkipReason(StrEnum):
+    """Why a scan did not queue a fix proposal for a finding (logged, never shown raw)."""
+
+    AI_NOT_CONFIGURED = "ai_not_configured"
+    FINDING_NOT_OPEN = "finding_not_open"
+    REPOSITORY_UNREADABLE = "repository_unreadable"
+    DENIED_PATH = "denied_path"
+    ATTEMPT_ACTIVE = "attempt_active"
+    ATTEMPT_CAP = "attempt_cap"
+    CURRENT_ATTEMPT_REVIEWED = "current_attempt_reviewed"
+
 
 _ELIGIBLE_FINDING_STATUSES: Final = frozenset(
     {FindingStatus.OPEN.value, FindingStatus.REOPENED.value}
@@ -174,33 +191,90 @@ class RemediationService:
         finding_ids: Sequence[uuid.UUID],
         *,
         scan_id: uuid.UUID,
+        repository_id: uuid.UUID,
     ) -> int:
-        """Queue proposals for findings that are new/reopened in a just-completed scan.
+        """Queue fix proposals after a completed scan of ``repository_id``.
 
-        Always-on behaviour with bounded cost: at most ``remediation_auto_max_per_scan``
-        attempts, highest severities first. Every skip (no AI configured, unreadable repo,
-        denied path, active attempt, operator-reviewed current attempt, attempt cap) is silent
-        and returns no row — the scan outcome must never fail because of auto-remediation.
+        Candidates, in order: findings new or reopened in this scan (``finding_ids``), then
+        the repository's backlog of open findings that have never had any attempt (quick
+        261209-x2e: findings first seen before auto-queue existed, or while AI was not
+        configured, were otherwise stranded forever). Each group is highest severity first,
+        and together they are capped at ``remediation_auto_max_per_scan``. Findings with an
+        earlier attempt are never re-queued from the backlog, so cost stays bounded.
+
+        A skip never fails the scan; each one is logged with a fixed reason code.
         Returns the number of attempts queued.
         """
-        if not finding_ids or not self._ai_configured_for(organization_id):
+        if not self._ai_configured_for(organization_id):
+            _log.info(
+                "remediation.auto.skipped_scan",
+                scan_id=str(scan_id),
+                reason=AutoSkipReason.AI_NOT_CONFIGURED.value,
+            )
             return 0
-        findings = list(
+
+        def _by_severity(f: Finding) -> tuple[int, int, str]:
+            return (-SEVERITY_RANK.get(f.severity, -1), f.line, str(f.id))
+
+        new = sorted(
             self._session.scalars(
                 select(Finding).where(
                     Finding.id.in_(finding_ids),
                     Finding.organization_id == organization_id,
+                    Finding.repository_id == repository_id,
                 )
-            )
+            ),
+            key=_by_severity,
         )
-        findings.sort(key=lambda f: (-SEVERITY_RANK.get(f.severity, -1), f.line, str(f.id)))
+        new_ids = {f.id for f in new}
+        backlog = sorted(
+            (
+                f
+                for f in self._session.scalars(
+                    select(Finding).where(
+                        Finding.organization_id == organization_id,
+                        Finding.repository_id == repository_id,
+                        Finding.status.in_(_ELIGIBLE_FINDING_STATUSES),
+                        ~select(Remediation.id)
+                        .where(
+                            Remediation.organization_id == organization_id,
+                            Remediation.finding_id == Finding.id,
+                        )
+                        .exists(),
+                    )
+                )
+                if f.id not in new_ids
+            ),
+            key=_by_severity,
+        )
+        candidates = [*new, *backlog]
+        cap = self._settings.remediation_auto_max_per_scan
         queued = 0
-        for finding in findings[: self._settings.remediation_auto_max_per_scan]:
-            if self._queue_auto_one(finding, scan_id=scan_id) is not None:
+        for finding in candidates[:cap]:
+            outcome = self._queue_auto_one(finding, scan_id=scan_id)
+            if isinstance(outcome, Remediation):
                 queued += 1
+            else:
+                _log.info(
+                    "remediation.auto.skipped",
+                    scan_id=str(scan_id),
+                    finding_id=str(finding.id),
+                    reason=outcome.value,
+                )
+        _log.info(
+            "remediation.auto.summary",
+            scan_id=str(scan_id),
+            new_or_reopened=len(new),
+            backlog=len(backlog),
+            cap=cap,
+            deferred=max(0, len(candidates) - cap),
+            queued=queued,
+        )
         return queued
 
-    def _queue_auto_one(self, finding: Finding, *, scan_id: uuid.UUID) -> Remediation | None:
+    def _queue_auto_one(
+        self, finding: Finding, *, scan_id: uuid.UUID
+    ) -> Remediation | AutoSkipReason:
         org_id = finding.organization_id
         locked = self._session.scalar(
             select(Finding)
@@ -209,24 +283,24 @@ class RemediationService:
             .execution_options(populate_existing=True)
         )
         if locked is None or locked.status not in _ELIGIBLE_FINDING_STATUSES:
-            return None
+            return AutoSkipReason.FINDING_NOT_OPEN
         repo = self._repos.get(org_id, locked.repository_id)
         if repo is None or not repo.can_read:
-            return None
+            return AutoSkipReason.REPOSITORY_UNREADABLE
         if is_excluded(locked.file_path, self._settings.remediation_denied_paths):
-            return None
+            return AutoSkipReason.DENIED_PATH
         if self._repo.find_active(org_id, locked.id) is not None:
-            return None
+            return AutoSkipReason.ATTEMPT_ACTIVE
         used = self._repo.count_for_finding(org_id, locked.id)
         if used >= self._settings.remediation_max_attempts_per_finding:
-            return None
+            return AutoSkipReason.ATTEMPT_CAP
         current = self._repo.find_current(org_id, locked.id)
         if current is not None and current.status in (
             RemediationState.PROPOSED.value,
             RemediationState.ACCEPTED.value,
         ):
             # Never override an operator's pending review or recorded approval automatically.
-            return None
+            return AutoSkipReason.CURRENT_ATTEMPT_REVIEWED
 
         remediation = Remediation(
             id=uuid.uuid7(),
@@ -245,7 +319,8 @@ class RemediationService:
                 self._repo.add(remediation)
                 self._session.flush()
         except IntegrityError:
-            return None  # A concurrent request won the single-active-attempt race; skip.
+            # A concurrent request won the single-active-attempt race; skip.
+            return AutoSkipReason.ATTEMPT_ACTIVE
         self._audit.record(
             organization_id=org_id,
             action=AuditAction.REMEDIATION_REQUESTED,
