@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,7 +31,7 @@ from aiscp.identity.service import AdminBootstrapService
 from aiscp.main import create_app
 from aiscp.remediation.prompt import REMEDIATION_PROMPT_VERSION
 from aiscp.repositories.models import Repository
-from aiscp.scanner.normalize import SCANNER_NAME
+from aiscp.scanner.engine import SCANNER_NAME
 from aiscp.worker.remediation_runner import RemediationWorker
 from tests.api.conftest import (
     ADMIN_EMAIL,
@@ -60,6 +61,9 @@ def _file_text() -> str:
 class RecordingLLM:
     """Fake ``LLMClient`` that records each prompt and returns a canned reply."""
 
+    provider = "fake"
+    model = "fake-model"
+
     def __init__(self, reply: str) -> None:
         self.reply = reply
         self.prompts: list[tuple[str, str]] = []
@@ -79,12 +83,12 @@ def flow_settings(test_database_url: str, migrated_database: str, tmp_path: Path
     (tmp_path / "fixtures").mkdir()
     key = base64.b64encode(os.urandom(32)).decode("ascii")
     return Settings(
-        _env_file=None,  # type: ignore[call-arg]
+        _env_file=None,
         env="test",
-        database_url=test_database_url,
-        encryption_keys=f"k1:{key}",
+        database_url=SecretStr(test_database_url),
+        encryption_keys=SecretStr(f"k1:{key}"),
         active_key_id="k1",
-        session_secret="flow-session-secret-" + key,
+        session_secret=SecretStr("flow-session-secret-" + key),
         allowed_origins=[ORIGIN],
         allowed_hosts=["localhost", "127.0.0.1"],
         cookie_secure=False,

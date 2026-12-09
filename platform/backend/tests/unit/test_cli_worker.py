@@ -7,6 +7,7 @@ import io
 import signal
 import sys
 import threading
+from typing import cast
 
 import pytest
 
@@ -113,11 +114,29 @@ class _ScriptedWorker:
         return self.script[(self.calls - 1) % len(self.script)]
 
 
+class _RecordingEvent:
+    """Minimal stop event that records idle waits (typed as threading.Event at the call site)."""
+
+    def __init__(self) -> None:
+        self.is_set_result = False
+        self.waits: list[float] = []
+
+    def is_set(self) -> bool:
+        return self.is_set_result
+
+    def set(self) -> None:
+        self.is_set_result = True
+
+    def wait(self, timeout: float | None = None) -> bool:
+        if timeout is not None:
+            self.waits.append(timeout)
+        return self.is_set_result
+
+
 def test_run_loop_alternates_and_waits_only_when_idle() -> None:
     events: list[str] = []
-    waits: list[float] = []
-    stop_event = threading.Event()
-    stop_event.wait = lambda timeout: waits.append(timeout)  # type: ignore[method-assign]
+    fake_event = _RecordingEvent()
+    stop_event = cast(threading.Event, fake_event)
     scan = _ScriptedWorker("scan", [False, True, False], events)
     remediation = _ScriptedWorker(
         "remediation",
@@ -127,12 +146,10 @@ def test_run_loop_alternates_and_waits_only_when_idle() -> None:
         stop_after=3,
     )
 
-    worker_main.run_loop(
-        [scan, remediation], stop_event=stop_event, poll_interval=0.25
-    )
+    worker_main.run_loop([scan, remediation], stop_event=stop_event, poll_interval=0.25)
 
     assert events == ["scan", "remediation"] * 3
-    assert waits == [0.25]
+    assert fake_event.waits == [0.25]
 
 
 def test_run_loop_does_not_starve_remediation_when_scans_are_busy() -> None:

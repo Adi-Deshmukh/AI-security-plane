@@ -8,17 +8,42 @@ import socket
 import sys
 import threading
 import uuid
+from collections.abc import Sequence
 from types import FrameType
-from typing import Any
+from typing import Any, Protocol
 
 from aiscp.core.config import Settings
 from aiscp.core.db import SessionFactory, get_engine
 from aiscp.core.logging import configure_logging, get_logger
 from aiscp.health.service import check_migrations
 from aiscp.worker.pipeline import ScanPipeline
+from aiscp.worker.remediation_runner import RemediationWorker
 from aiscp.worker.runner import ScanWorker
 
 _log = get_logger(__name__)
+
+
+class _RunsOnce(Protocol):
+    """A worker that processes at most one job per call."""
+
+    def run_once(self) -> bool: ...
+
+
+def run_loop(
+    workers: Sequence[_RunsOnce], *, stop_event: threading.Event, poll_interval: float
+) -> None:
+    """Run every worker each iteration; wait only when none of them found work.
+
+    Each ``run_once()`` is evaluated unconditionally so a busy worker cannot starve the others.
+    """
+    while not stop_event.is_set():
+        did_work = False
+        for worker in workers:
+            if stop_event.is_set():
+                break
+            did_work = worker.run_once() or did_work
+        if not did_work:
+            stop_event.wait(poll_interval)
 
 
 def make_worker_id() -> str:
@@ -74,22 +99,37 @@ def run_worker(settings: Settings, *, once: bool = False) -> int:
         poll_interval_seconds=settings.worker_poll_interval_seconds,
         scan_lease_seconds=settings.scan_lease_seconds,
         scan_timeout_seconds=settings.scan_timeout_seconds,
+        remediation_lease_seconds=settings.remediation_lease_seconds,
+        remediation_timeout_seconds=settings.remediation_timeout_seconds,
     )
     if settings.scan_clone_source_override_dir is not None:
         _log.warning("scan.clone_source.override_active")
 
     try:
-        worker = ScanWorker(
-            settings,
-            SessionFactory(engine),
-            pipeline=ScanPipeline(settings),
-            worker_id=worker_id,
-            stop_event=stop_event,
-        )
+        session_factory = SessionFactory(engine)
+        workers: Sequence[_RunsOnce] = [
+            ScanWorker(
+                settings,
+                session_factory,
+                pipeline=ScanPipeline(settings),
+                worker_id=worker_id,
+                stop_event=stop_event,
+            ),
+            RemediationWorker(
+                settings, session_factory, worker_id=worker_id, stop_event=stop_event
+            ),
+        ]
         if once:
-            worker.run_once()
+            for worker in workers:
+                if stop_event.is_set():
+                    break
+                worker.run_once()
         else:
-            worker.run_forever()
+            run_loop(
+                workers,
+                stop_event=stop_event,
+                poll_interval=settings.worker_poll_interval_seconds,
+            )
     finally:
         restore_signal_handlers(saved_signals)
         _log.info("worker.stopped", worker_id=worker_id)
