@@ -1,9 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import { jsonResponse } from "@/test-utils";
 
 import { UnifiedDiff, parseUnifiedDiff } from "./unified-diff";
 
@@ -51,8 +49,7 @@ describe("UnifiedDiff", () => {
   it("renders signs, sr-only labels and consumes the file header", () => {
     const { container } = render(<UnifiedDiff diff={GOLDEN} path="src/app/config.py" />);
     expect(screen.getByText("src/app/config.py")).toBeInTheDocument();
-    expect(screen.getByText("+1")).toBeInTheDocument();
-    expect(screen.getByText("−1")).toBeInTheDocument();
+    expect(screen.getByText("+1 −1")).toBeInTheDocument();
     expect(screen.getByText("Added line:")).toBeInTheDocument();
     expect(screen.getByText("Removed line:")).toBeInTheDocument();
     expect(container.textContent).not.toContain("--- a/");
@@ -85,12 +82,12 @@ describe("UnifiedDiff", () => {
     expect(screen.getByText("second line")).toBeInTheDocument();
   });
 
-  it("copies the raw diff and toasts on the copy button", () => {
+  it("copies the raw diff and toasts on the copy button", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     render(<UnifiedDiff diff={GOLDEN} path="src/app/config.py" />);
     fireEvent.click(screen.getByLabelText("Copy diff"));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Diff copied."));
     expect(writeText).toHaveBeenCalledWith(GOLDEN);
-    expect(toastSuccess).toHaveBeenCalledWith("Diff copied.");
   });
 });

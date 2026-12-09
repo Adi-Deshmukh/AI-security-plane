@@ -49,7 +49,7 @@ function check(overrides: Partial<PatchCheckOut>): PatchCheckOut {
 
 describe("PatchChecksList", () => {
   it("renders passed originating-rule detail with the rule id and line", () => {
-    render(
+    const { container } = render(
       <PatchChecksList
         checks={[
           check({ name: "patch_guards" }),
@@ -64,13 +64,13 @@ describe("PatchChecksList", () => {
       screen.getByText("Static re-scan of the patched file. No repository code was executed."),
     ).toBeInTheDocument();
     expect(screen.getByText("Path, size, apply and content guards passed.")).toBeInTheDocument();
-    expect(screen.getByText(/Rule INJ-EVAL no longer matches near line 7\./)).toBeInTheDocument();
+    expect(container.textContent).toContain("Rule INJ-EVAL no longer matches near line 7.");
     expect(screen.getByText("No new findings.")).toBeInTheDocument();
     expect(screen.getByText("Fails when a new finding is low or higher.")).toBeInTheDocument();
   });
 
   it("renders failed, not-applicable and new-findings details", () => {
-    render(
+    const { container } = render(
       <PatchChecksList
         checks={[
           check({ name: "originating_rule", result: "failed", rule_id: "INJ-EVAL", line: 9 }),
@@ -86,7 +86,7 @@ describe("PatchChecksList", () => {
         thresholdSeverity="medium"
       />,
     );
-    expect(screen.getByText(/Rule INJ-EVAL still matches near line 9\./)).toBeInTheDocument();
+    expect(container.textContent).toContain("Rule INJ-EVAL still matches near line 9.");
     expect(screen.getByText("2 new finding(s) in the patched file.")).toBeInTheDocument();
     expect(screen.getByText("CRY-MD5")).toBeInTheDocument();
     expect(screen.getByText("line 3")).toBeInTheDocument();
