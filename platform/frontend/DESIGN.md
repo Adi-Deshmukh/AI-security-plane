@@ -314,7 +314,7 @@ Site only, all in `src/components/site/motion/` and `site-tokens.css`. The app a
 
 - **Easing:** one family. `--site-ease-out` `cubic-bezier(0.23, 1, 0.32, 1)` and `--site-ease-in-out` `cubic-bezier(0.77, 0, 0.175, 1)`. Hovers 200ms.
 - **Load entrance:** `.site-enter`, 700ms fade plus 12px rise, staggered 0 / 90 / 180ms on hero H1, lede and actions. Its end state is its resting state, so content is visible without animation.
-- **Scroll-scrubbed:** the hero graph (pinned, drawn by scroll); `HorizontalScroll` pins a section at `lg` and turns vertical scroll into a sideways pass with a 1px progress hairline (scrub 0.5); `Parallax` moves section rails and headings against scroll (speeds from 36 to 60 px and -60 to -90 px; the close section's merge ring is a 3px hairline ring at -60).
+- **Scroll-scrubbed:** the hero graph (pinned, drawn by scroll); `HorizontalScroll` pins a section at `lg` and turns vertical scroll into a sideways pass with a 1px progress hairline (scrub 0.5); the product walkthrough (`ProductDemo`) pins its shell at `lg` below the header and maps scroll progress to its nine stages (about 0.35 viewport per stage), with stage pills, file and finding clicks and Accept scrolling to the stage they need; `Parallax` moves section rails and headings against scroll (speeds from 36 to 60 px and -60 to -90 px; the close section's merge ring is a 3px hairline ring at -60).
 - **Velocity-coupled marquee:** a base drift (36–52 px/s) plus decayed scroll velocity; pauses on hover and focus; off-screen it stops.
 - **Smooth scroll:** Lenis (lerp 0.11) on GSAP's ticker, site only.
 - **The one loop:** `.site-pulse-dot` (1.8s opacity pulse) marks live status inside product mocks.
@@ -322,7 +322,7 @@ Site only, all in `src/components/site/motion/` and `site-tokens.css`. The app a
 #### Reduced motion
 - Lenis is not created; native scrolling.
 - The hero renders `GraphFallback` (static SVG); no WebGL canvas is created.
-- `.site-enter` and `.site-pulse-dot` animations are removed; `Parallax` does nothing; `HorizontalScroll` stays an ordinary wrapping grid; `Marquee` becomes a native horizontally scrollable row.
+- `.site-enter` and `.site-pulse-dot` animations are removed; `Parallax` does nothing; `HorizontalScroll` stays an ordinary wrapping grid; `ProductDemo` is not pinned and is stepped with its stage pills and Back / Next (it never advances on a timer); `Marquee` becomes a native horizontally scrollable row.
 - App-wide: all animation and transition durations collapse to 0.01ms and spinners stop.
 
 #### Named Rules
