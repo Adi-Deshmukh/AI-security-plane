@@ -36,11 +36,20 @@ const STEP_COUNT = DEMO_STEPS.length;
 const LAST_STEP = STEP_COUNT - 1;
 /** Same gate as HorizontalScroll: pin and scrub only on wide screens with motion allowed. */
 const SCRUB_QUERY = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
-/** Scroll distance of the pinned walkthrough, in viewport heights (about 0.35 per stage). */
-const SCRUB_VIEWPORTS = 3.2;
+/** Scroll per stage while pinned, in viewport heights. */
+const STAGE_VIEWPORTS = 0.6;
+/**
+ * Extra scroll the finished walkthrough (pull request preview) stays pinned
+ * for, so the last stage can be read before the next section arrives.
+ */
+const HOLD_VIEWPORTS = 0.9;
+const SCRUB_VIEWPORTS = STAGE_VIEWPORTS * STEP_COUNT + HOLD_VIEWPORTS;
+/** Share of the pinned scroll spent walking the stages; the rest is the hold. */
+const WALK_SHARE = (STAGE_VIEWPORTS * STEP_COUNT) / SCRUB_VIEWPORTS;
 
+const walkProgress = (progress: number) => Math.min(1, progress / WALK_SHARE);
 const stepFromProgress = (progress: number) =>
-  Math.min(LAST_STEP, Math.max(0, Math.floor(progress * STEP_COUNT)));
+  Math.min(LAST_STEP, Math.max(0, Math.floor(walkProgress(progress) * STEP_COUNT)));
 
 const SEVERITY_CLASSES: Record<DemoSeverity, { chip: string; dot: string }> = {
   high: {
@@ -90,7 +99,7 @@ export function ProductDemo() {
         pinSpacing: true,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
-          bar.style.transform = `scaleX(${Math.max(self.progress, 1 / STEP_COUNT)})`;
+          bar.style.transform = `scaleX(${Math.max(walkProgress(self.progress), 1 / STEP_COUNT)})`;
           setStep(stepFromProgress(self.progress));
         },
       });
@@ -133,7 +142,8 @@ export function ProductDemo() {
     const target = Math.min(LAST_STEP, Math.max(0, index));
     const trigger = triggerRef.current;
     if (trigger) {
-      scrollPageTo(trigger.start + ((target + 0.5) / STEP_COUNT) * (trigger.end - trigger.start));
+      const share = ((target + 0.5) / STEP_COUNT) * WALK_SHARE;
+      scrollPageTo(trigger.start + share * (trigger.end - trigger.start));
       return;
     }
     setStep(target);
