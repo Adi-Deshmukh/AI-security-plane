@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Overview
+         * @description Scanner activity and output for the last ``days`` UTC days, plus current hotspots.
+         */
+        get: operations["get_overview_api_v1_analytics_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -738,6 +758,34 @@ export interface components {
              */
             provider: "openai" | "anthropic" | "gemini" | "openai_compatible";
         };
+        /** AiStatsOut */
+        AiStatsOut: {
+            /** Files Analyzed */
+            files_analyzed: number;
+            /** Findings Rejected */
+            findings_rejected: number;
+            /** Findings Reported */
+            findings_reported: number;
+            /** Hints Confirmed */
+            hints_confirmed: number;
+            /** Hints Rejected */
+            hints_rejected: number;
+            /** Scans Without Ai */
+            scans_without_ai: number;
+        };
+        /** AnalyticsOverviewOut */
+        AnalyticsOverviewOut: {
+            ai: components["schemas"]["AiStatsOut"];
+            /** Daily */
+            daily: components["schemas"]["DailyBucketOut"][];
+            /** Duration Points */
+            duration_points: components["schemas"]["DurationPointOut"][];
+            hotspots: components["schemas"]["HotspotsOut"];
+            outcomes: components["schemas"]["OutcomesOut"];
+            range: components["schemas"]["RangeOut"];
+            remediation: components["schemas"]["RemediationStatsOut"];
+            totals: components["schemas"]["TotalsOut"];
+        };
         /**
          * AuthState
          * @description The signed-in user and the CSRF token to send as ``X-CSRF-Token`` on unsafe requests.
@@ -806,8 +854,41 @@ export interface components {
             /** Csrf Token */
             csrf_token: string;
         };
+        /** DailyBucketOut */
+        DailyBucketOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fixed */
+            fixed: number;
+            /** New */
+            new: number;
+            /** Reopened */
+            reopened: number;
+            /** Scans */
+            scans: number;
+        };
         /** @enum {string} */
         DatabaseStatus: "ok" | "error";
+        /** DurationPointOut */
+        DurationPointOut: {
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "full" | "incremental";
+            /** Repository Full Name */
+            repository_full_name: string;
+        };
         /**
          * FindingDetailOut
          * @description Detailed finding representation including redacted evidence and history.
@@ -1096,6 +1177,35 @@ export interface components {
              */
             status: "ready" | "not_ready";
         };
+        /** HotspotRowOut */
+        HotspotRowOut: {
+            /** Critical */
+            critical: number;
+            /** High */
+            high: number;
+            /** Info */
+            info: number;
+            /** Low */
+            low: number;
+            /** Medium */
+            medium: number;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Total */
+            total: number;
+        };
+        /** HotspotsOut */
+        HotspotsOut: {
+            /** Rows */
+            rows: components["schemas"]["HotspotRowOut"][];
+            /** Top Rules */
+            top_rules: components["schemas"]["TopRuleOut"][];
+        };
         /**
          * IgnoreFindingIn
          * @description Request body for marking a finding as ignored.
@@ -1131,6 +1241,17 @@ export interface components {
             /** Severity */
             severity: string;
         };
+        /** OutcomesOut */
+        OutcomesOut: {
+            /** Cancelled */
+            cancelled: number;
+            /** Completed */
+            completed: number;
+            /** Completed With Errors */
+            completed_with_errors: number;
+            /** Failed */
+            failed: number;
+        };
         /** PatchCheckOut */
         PatchCheckOut: {
             /** Line */
@@ -1152,6 +1273,21 @@ export interface components {
             result: "passed" | "failed" | "not_applicable";
             /** Rule Id */
             rule_id?: string | null;
+        };
+        /** PeriodTotalsOut */
+        PeriodTotalsOut: {
+            /** Files Scanned */
+            files_scanned: number;
+            /** Findings Fixed */
+            findings_fixed: number;
+            /** Findings New */
+            findings_new: number;
+            /** Median Duration Seconds */
+            median_duration_seconds: number | null;
+            /** Scans Completed */
+            scans_completed: number;
+            /** Scans Failed */
+            scans_failed: number;
         };
         /** PullRequestOut */
         PullRequestOut: {
@@ -1202,6 +1338,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** RangeOut */
+        RangeOut: {
+            /** Days */
+            days: number;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /** RemediationListOut */
         RemediationListOut: {
@@ -1294,6 +1445,19 @@ export interface components {
              * @constant
              */
             validation_notice: "No sandbox or runtime validation was performed.";
+        };
+        /** RemediationStatsOut */
+        RemediationStatsOut: {
+            /** Failed */
+            failed: number;
+            /** Not Applicable */
+            not_applicable: number;
+            /** Passed */
+            passed: number;
+            /** Prs Merged */
+            prs_merged: number;
+            /** Prs Opened */
+            prs_opened: number;
         };
         /**
          * ReportFindingOut
@@ -1806,6 +1970,20 @@ export interface components {
          * @enum {string}
          */
         Severity: "critical" | "high" | "medium" | "low" | "info";
+        /** TopRuleOut */
+        TopRuleOut: {
+            /** Count */
+            count: number;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule Name */
+            rule_name: string;
+        };
+        /** TotalsOut */
+        TotalsOut: {
+            current: components["schemas"]["PeriodTotalsOut"];
+            previous: components["schemas"]["PeriodTotalsOut"];
+        };
         /**
          * UnignoreFindingIn
          * @description Optional request body for restoring an ignored finding.
@@ -1836,6 +2014,38 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_overview_api_v1_analytics_overview_get: {
+        parameters: {
+            query?: {
+                /** @description Range in UTC days: 30, 90 or 180. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     csrf_api_v1_auth_csrf_get: {
         parameters: {
             query?: never;

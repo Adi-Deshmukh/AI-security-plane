@@ -94,6 +94,92 @@
         "title": "AIProviderConfigUpdate",
         "type": "object"
       },
+      "AiStatsOut": {
+        "properties": {
+          "files_analyzed": {
+            "title": "Files Analyzed",
+            "type": "integer"
+          },
+          "findings_rejected": {
+            "title": "Findings Rejected",
+            "type": "integer"
+          },
+          "findings_reported": {
+            "title": "Findings Reported",
+            "type": "integer"
+          },
+          "hints_confirmed": {
+            "title": "Hints Confirmed",
+            "type": "integer"
+          },
+          "hints_rejected": {
+            "title": "Hints Rejected",
+            "type": "integer"
+          },
+          "scans_without_ai": {
+            "title": "Scans Without Ai",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files_analyzed",
+          "findings_reported",
+          "findings_rejected",
+          "hints_confirmed",
+          "hints_rejected",
+          "scans_without_ai"
+        ],
+        "title": "AiStatsOut",
+        "type": "object"
+      },
+      "AnalyticsOverviewOut": {
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/AiStatsOut"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DailyBucketOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "duration_points": {
+            "items": {
+              "$ref": "#/components/schemas/DurationPointOut"
+            },
+            "title": "Duration Points",
+            "type": "array"
+          },
+          "hotspots": {
+            "$ref": "#/components/schemas/HotspotsOut"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/OutcomesOut"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeOut"
+          },
+          "remediation": {
+            "$ref": "#/components/schemas/RemediationStatsOut"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalsOut"
+          }
+        },
+        "required": [
+          "range",
+          "totals",
+          "daily",
+          "duration_points",
+          "outcomes",
+          "hotspots",
+          "ai",
+          "remediation"
+        ],
+        "title": "AnalyticsOverviewOut",
+        "type": "object"
+      },
       "AuthState": {
         "description": "The signed-in user and the CSRF token to send as ``X-CSRF-Token`` on unsafe requests.",
         "properties": {
@@ -279,12 +365,79 @@
         "title": "CsrfTokenResponse",
         "type": "object"
       },
+      "DailyBucketOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fixed": {
+            "title": "Fixed",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "reopened": {
+            "title": "Reopened",
+            "type": "integer"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "scans",
+          "new",
+          "fixed",
+          "reopened"
+        ],
+        "title": "DailyBucketOut",
+        "type": "object"
+      },
       "DatabaseStatus": {
         "enum": [
           "ok",
           "error"
         ],
         "type": "string"
+      },
+      "DurationPointOut": {
+        "properties": {
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "full",
+              "incremental"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "repository_full_name": {
+            "title": "Repository Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finished_at",
+          "duration_seconds",
+          "mode",
+          "repository_full_name"
+        ],
+        "title": "DurationPointOut",
+        "type": "object"
       },
       "FindingDetailOut": {
         "description": "Detailed finding representation including redacted evidence and history.",
@@ -1075,6 +1228,79 @@
         "title": "HealthReady",
         "type": "object"
       },
+      "HotspotRowOut": {
+        "properties": {
+          "critical": {
+            "title": "Critical",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "info": {
+            "title": "Info",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "medium": {
+            "title": "Medium",
+            "type": "integer"
+          },
+          "repository_full_name": {
+            "title": "Repository Full Name",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repository_id",
+          "repository_full_name",
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info",
+          "total"
+        ],
+        "title": "HotspotRowOut",
+        "type": "object"
+      },
+      "HotspotsOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HotspotRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "top_rules": {
+            "items": {
+              "$ref": "#/components/schemas/TopRuleOut"
+            },
+            "title": "Top Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "top_rules"
+        ],
+        "title": "HotspotsOut",
+        "type": "object"
+      },
       "IgnoreFindingIn": {
         "additionalProperties": false,
         "description": "Request body for marking a finding as ignored.",
@@ -1146,6 +1372,34 @@
         "title": "NewFindingOut",
         "type": "object"
       },
+      "OutcomesOut": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "completed_with_errors": {
+            "title": "Completed With Errors",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completed",
+          "completed_with_errors",
+          "failed",
+          "cancelled"
+        ],
+        "title": "OutcomesOut",
+        "type": "object"
+      },
       "PatchCheckOut": {
         "properties": {
           "line": {
@@ -1202,6 +1456,51 @@
           "result"
         ],
         "title": "PatchCheckOut",
+        "type": "object"
+      },
+      "PeriodTotalsOut": {
+        "properties": {
+          "files_scanned": {
+            "title": "Files Scanned",
+            "type": "integer"
+          },
+          "findings_fixed": {
+            "title": "Findings Fixed",
+            "type": "integer"
+          },
+          "findings_new": {
+            "title": "Findings New",
+            "type": "integer"
+          },
+          "median_duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Duration Seconds"
+          },
+          "scans_completed": {
+            "title": "Scans Completed",
+            "type": "integer"
+          },
+          "scans_failed": {
+            "title": "Scans Failed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scans_completed",
+          "scans_failed",
+          "findings_new",
+          "findings_fixed",
+          "files_scanned",
+          "median_duration_seconds"
+        ],
+        "title": "PeriodTotalsOut",
         "type": "object"
       },
       "PullRequestOut": {
@@ -1320,6 +1619,31 @@
           "updated_at"
         ],
         "title": "PullRequestOut",
+        "type": "object"
+      },
+      "RangeOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "start",
+          "end"
+        ],
+        "title": "RangeOut",
         "type": "object"
       },
       "RemediationListOut": {
@@ -1632,6 +1956,39 @@
           "accept_allowed"
         ],
         "title": "RemediationOut",
+        "type": "object"
+      },
+      "RemediationStatsOut": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "not_applicable": {
+            "title": "Not Applicable",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "prs_merged": {
+            "title": "Prs Merged",
+            "type": "integer"
+          },
+          "prs_opened": {
+            "title": "Prs Opened",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passed",
+          "failed",
+          "not_applicable",
+          "prs_opened",
+          "prs_merged"
+        ],
+        "title": "RemediationStatsOut",
         "type": "object"
       },
       "ReportFindingOut": {
@@ -3187,6 +3544,45 @@
         "title": "Severity",
         "type": "string"
       },
+      "TopRuleOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "rule_name": {
+            "title": "Rule Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "rule_name",
+          "count"
+        ],
+        "title": "TopRuleOut",
+        "type": "object"
+      },
+      "TotalsOut": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/PeriodTotalsOut"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/PeriodTotalsOut"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ],
+        "title": "TotalsOut",
+        "type": "object"
+      },
       "UnignoreFindingIn": {
         "additionalProperties": false,
         "description": "Optional request body for restoring an ignored finding.",
@@ -3254,6 +3650,52 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/analytics/overview": {
+      "get": {
+        "description": "Scanner activity and output for the last ``days`` UTC days, plus current hotspots.",
+        "operationId": "get_overview_api_v1_analytics_overview_get",
+        "parameters": [
+          {
+            "description": "Range in UTC days: 30, 90 or 180.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "Range in UTC days: 30, 90 or 180.",
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Overview",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "operationId": "csrf_api_v1_auth_csrf_get",

@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 
+from aiscp.analytics.router import router as analytics_router
 from aiscp.ci.router import install_router as ci_install_router
 from aiscp.ci.router import push_router as ci_push_router
 from aiscp.core.config import Settings, get_settings
@@ -89,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(repositories_router, prefix=API_PREFIX)
     app.include_router(scans_router, prefix=API_PREFIX)
     app.include_router(findings_router, prefix=API_PREFIX)
+    app.include_router(analytics_router, prefix=API_PREFIX)
     app.include_router(remediations_router, prefix=API_PREFIX)
     app.include_router(ci_install_router, prefix=API_PREFIX)
     app.include_router(ci_push_router, prefix=API_PREFIX)
