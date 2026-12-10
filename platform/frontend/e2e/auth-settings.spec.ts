@@ -101,9 +101,13 @@ async function waitForSettingsSettled(page: Page) {
 test("login, settings round trip with DOM canary, logout and lockout", async ({ page }) => {
   const responses = captureResponses(page);
 
-  // --- Unauthenticated visit redirects to /login ------------------------------------------
+  // --- Unauthenticated visit to / redirects to the public site -----------------------------
   await page.goto("/");
-  await expect(page).toHaveURL(/\/login(\?|$)/);
+  await expect(page).toHaveURL(/\/product$/);
+
+  // --- Unauthenticated visit to a protected page redirects to /login -------------------------
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   // --- Login --------------------------------------------------------------------------------

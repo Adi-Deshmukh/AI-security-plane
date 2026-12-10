@@ -1,6 +1,11 @@
-/** Open-redirect guard: returns `raw` only when it is a same-origin relative path, else "/". */
+/**
+ * Open-redirect guard: returns `raw` only when it is a same-origin relative path, else "/".
+ * The marketing home is never a post-login destination: a `next` pointing at
+ * /product normalizes to the dashboard, so sign-in always enters the app.
+ */
 export function safeNextPath(raw: string | null): string {
   if (!raw) return "/";
+  if (raw === "/product" || raw.startsWith("/product/")) return "/";
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
   for (const ch of raw) {
     const code = ch.charCodeAt(0);

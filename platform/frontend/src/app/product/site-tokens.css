@@ -1,0 +1,171 @@
+/*
+ * Marketing-only tokens and motion utilities, scoped to .aiscp-site.
+ * World: a commit graph on paper. Neutral graphite ramp on an off-white
+ * ground; ink carries rails, nodes and the primary action. Colour is reserved
+ * for state only: red for findings and failures, green for passed and merged,
+ * amber for medium severity. This scope redefines the shared semantic tokens
+ * locally so the authenticated dashboard theme is never touched; dashboard
+ * routes never load this file.
+ */
+
+.aiscp-site {
+  color-scheme: light;
+
+  /* Graphite ramp, very slightly warm so the paper ground does not read blue */
+  --ink-950: #171716;
+  --ink-800: #2e2e2c;
+  --ink-600: #52514d;
+  --ink-500: #6b6a66;
+  --ink-400: #8a8985;
+  --ink-300: #b5b4af;
+  --ink-200: #dcdbd7;
+  --ink-150: #e7e6e3;
+  --ink-100: #f1f0ed;
+  --ink-50: #fafaf9;
+
+  /* Shared semantic layer */
+  --background: var(--ink-50);
+  --foreground: var(--ink-950);
+  --card: #ffffff;
+  --card-foreground: var(--ink-950);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink-950);
+  --primary: var(--ink-950);
+  --primary-foreground: var(--ink-50);
+  --secondary: var(--ink-100);
+  --secondary-foreground: var(--ink-950);
+  --muted: var(--ink-100);
+  /* #5f5e5a on #fafaf9 is 6.2:1, AA for body text */
+  --muted-foreground: #5f5e5a;
+  --accent: var(--ink-100);
+  --accent-foreground: var(--ink-950);
+  --destructive: #b42318;
+  --border: var(--ink-150);
+  --input: var(--ink-200);
+  --ring: var(--ink-950);
+
+  /* State colours, darkened to hold AA as text on the paper ground */
+  --status-ok: #1f7a4d;
+  --status-warning: #a15c07;
+  --status-neutral: #6b6a66;
+  --status-error: #b42318;
+  --severity-critical: #b42318;
+  --severity-high: #c2410c;
+  --severity-medium: #a15c07;
+  --severity-low: #52514d;
+  --severity-info: #6b6a66;
+
+  /* Marketing roles. Kept under the old names so existing site components
+     (the product demo) inherit the monochrome world without edits. */
+  --site-accent: var(--ink-950);
+  --site-accent-bright: var(--ink-950);
+  --site-accent-2: var(--ink-600);
+  --site-success: var(--status-ok);
+  --site-finding: var(--status-error);
+  --site-rail: var(--ink-300);
+  --site-panel-ring: var(--ink-200);
+
+  /* One easing family for the whole site */
+  --site-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --site-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --site-diff-add-bg: color-mix(in oklch, var(--status-ok) 10%, transparent);
+  --site-diff-del-bg: color-mix(in oklch, var(--status-error) 10%, transparent);
+
+  font-family: var(--font-site), var(--font-geist-sans), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  overflow-x: clip;
+}
+
+/* Browser surfaces carry the palette too */
+.aiscp-site ::selection {
+  background: var(--ink-950);
+  color: var(--ink-50);
+}
+
+.aiscp-site * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-300) transparent;
+}
+
+.aiscp-site :focus-visible {
+  outline: 2px solid var(--ink-950);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.aiscp-site a {
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+/* Data voice: SHAs, paths, counts. Never a costume for prose. */
+.aiscp-site .site-data {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@keyframes site-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* One entrance on load (hero). The final state is the resting state, so the
+   content is fully visible even if animations never run. */
+.aiscp-site .site-enter {
+  animation: site-enter 700ms var(--site-ease-out) both;
+}
+
+@keyframes site-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Live-status dot inside product mocks (status indication, not decoration) */
+.aiscp-site .site-pulse-dot {
+  animation: site-pulse-dot 1.8s var(--site-ease-in-out) infinite;
+}
+
+/* Continuous log ticker: the track holds two identical runs and moves by
+   exactly one run, so the loop is seamless. JS adds scroll velocity on top. */
+.aiscp-site .site-marquee {
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* !important beats the inline animationDelay used for staggers, so nothing
+     sits at opacity 0 waiting for a delayed entrance. */
+  .aiscp-site .site-enter {
+    animation: none !important;
+  }
+  .aiscp-site .site-pulse-dot {
+    animation: none;
+  }
+  .aiscp-site .site-stage-panel {
+    transition-duration: 0.01ms;
+  }
+}
