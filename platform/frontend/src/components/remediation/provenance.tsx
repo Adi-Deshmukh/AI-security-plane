@@ -2,12 +2,13 @@ import { GitCommitHorizontal } from "lucide-react";
 
 import { DetailField } from "@/components/findings/detail-field";
 import type { RemediationOut } from "@/lib/api/remediations";
+import { formatTimestamp } from "@/lib/relative-time";
 
 /** Read-only provenance grid for an attempt (only fields the API actually returned). */
 export function RemediationProvenance({ attempt }: { attempt: RemediationOut }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold text-muted-foreground">Provenance</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">Provenance</h3>
       <dl className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <DetailField label="Source commit">
           <span
@@ -48,7 +49,7 @@ export function RemediationProvenance({ attempt }: { attempt: RemediationOut }) 
           </DetailField>
         )}
         <DetailField label="Created">
-          <span className="tabular-nums">{new Date(attempt.created_at).toLocaleString()}</span>
+          <span className="tabular-nums">{formatTimestamp(attempt.created_at)}</span>
         </DetailField>
       </dl>
     </section>

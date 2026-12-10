@@ -29,7 +29,7 @@ import {
   useRepositoryScans,
   useScan,
 } from "@/lib/api/scans";
-import { formatRelative, useNow } from "@/lib/relative-time";
+import { formatRelative, formatTimestamp, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
 import { CancelScanButton } from "./cancel-scan-button";
@@ -60,7 +60,7 @@ function ScanFileErrorsPanel({ scanId }: { scanId: string }) {
   }
   return (
     <div className="flex flex-col gap-1.5 rounded-md border bg-muted/30 p-3">
-      <p className="text-xs font-semibold text-foreground">
+      <p className="text-xs font-medium text-foreground">
         File errors (showing up to {errors.length})
       </p>
       <ul className="flex flex-col gap-1 text-xs">
@@ -132,7 +132,7 @@ export function ScanHistoryCard({ repositoryId }: { repositoryId: string }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <History aria-hidden="true" className="size-4 text-muted-foreground" />
-          <h2 className="text-base leading-6 font-semibold">Scan history</h2>
+          <h2 className="text-base leading-6 font-medium">Scan history</h2>
         </CardTitle>
         <CardDescription className="leading-5">
           Hybrid scanner: AI analysis (aiscp-llm) + pattern rules (aiscp-pattern-rules{" "}
@@ -153,7 +153,7 @@ export function ScanHistoryCard({ repositoryId }: { repositoryId: string }) {
           />
         ) : combinedItems.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-10 text-center">
-            <h3 className="text-base leading-6 font-semibold">No scans yet</h3>
+            <h3 className="text-base leading-6 font-medium">No scans yet</h3>
             <p className="max-w-md text-sm leading-5 text-muted-foreground">
               Run a full scan to establish a baseline.
             </p>
@@ -189,7 +189,7 @@ export function ScanHistoryCard({ repositoryId }: { repositoryId: string }) {
                         <TableCell>
                           <span
                             className="tabular-nums text-sm"
-                            title={new Date(ts).toLocaleString()}
+                            title={formatTimestamp(ts)}
                           >
                             {formatRelative(Date.parse(ts), now)}
                           </span>

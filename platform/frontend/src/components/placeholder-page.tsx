@@ -23,7 +23,7 @@ export function PlaceholderPage({ title, description, heading, body, phase }: Pl
       <Card>
         <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
           <Icon aria-hidden="true" className="size-6 text-muted-foreground" />
-          <h2 className="text-base leading-6 font-semibold">{heading}</h2>
+          <h2 className="text-base leading-6 font-medium">{heading}</h2>
           <p className="max-w-md text-sm leading-5 text-muted-foreground">{body}</p>
           <span className="text-xs leading-4 text-muted-foreground">Planned for Phase {phase}</span>
         </CardContent>

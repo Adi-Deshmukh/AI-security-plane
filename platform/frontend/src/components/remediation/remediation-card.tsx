@@ -263,7 +263,7 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
       {attempt.diff !== null && <UnifiedDiff diff={attempt.diff} path={attempt.file_path} />}
       {attempt.explanation !== null && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold text-muted-foreground">Model explanation</h3>
+          <h3 className="text-xs font-medium text-muted-foreground">Model explanation</h3>
           <p className="text-xs text-muted-foreground">
             AI-generated text. Treat it as a suggestion, not a security assessment.
           </p>
@@ -372,7 +372,7 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
       <FileDiff aria-hidden="true" className="size-6 text-muted-foreground" />
       {eligible ? (
         <>
-          <h3 className="text-base font-semibold">No fix proposed yet</h3>
+          <h3 className="text-base font-medium">No fix proposed yet</h3>
           <p className="max-w-xl text-sm text-muted-foreground">
             After each scan, the configured AI provider automatically proposes a single-file patch
             for open findings that have no fix yet, a capped number per scan with the most severe first.
@@ -414,7 +414,7 @@ export function RemediationCard({ finding }: { finding: FindingDetailOut }) {
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <CardTitle>
-            <h2 className="text-base leading-6 font-semibold">AI Fix Proposal</h2>
+            <h2 className="text-base leading-6 font-medium">AI fix proposal</h2>
           </CardTitle>
           <CardDescription className="leading-5">
             Single-file patch proposed by the configured AI provider and checked by deterministic

@@ -28,3 +28,8 @@ export function useNow(intervalMs = 15_000): number {
   }, [intervalMs]);
   return now;
 }
+
+/** An absolute timestamp for display: "10 Dec 2026, 12:32 pm" in the viewer's locale. */
+export function formatTimestamp(value: string | number | Date): string {
+  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}

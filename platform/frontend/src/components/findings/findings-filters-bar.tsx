@@ -31,6 +31,14 @@ function toggleItem<T extends string>(items: readonly T[], value: T): T[] {
   return items.includes(value) ? items.filter((v) => v !== value) : [...items, value];
 }
 
+const SEVERITY_DOT: Record<string, string> = {
+  critical: "bg-severity-critical",
+  high: "bg-severity-high",
+  medium: "bg-severity-medium",
+  low: "bg-severity-low",
+  info: "bg-severity-info",
+};
+
 export function FindingsFiltersBar({
   filters,
   repositories,
@@ -60,9 +68,9 @@ export function FindingsFiltersBar({
 
   return (
     <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,12rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="findings-repo-select" className="text-xs font-semibold">
+          <Label htmlFor="findings-repo-select" className="text-xs font-medium">
             Repository
           </Label>
           <Select
@@ -86,7 +94,7 @@ export function FindingsFiltersBar({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="findings-scanner-select" className="text-xs font-semibold">
+          <Label htmlFor="findings-scanner-select" className="text-xs font-medium">
             Scanner
           </Label>
           <Select
@@ -110,7 +118,7 @@ export function FindingsFiltersBar({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="findings-rule-input" className="text-xs font-semibold">
+          <Label htmlFor="findings-rule-input" className="text-xs font-medium">
             Rule ID
           </Label>
           <div className="flex gap-2">
@@ -135,19 +143,19 @@ export function FindingsFiltersBar({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Severity filter">
-          <span className="text-xs font-semibold text-muted-foreground">Severity:</span>
+          <span className="w-14 text-xs text-muted-foreground sm:w-auto">Severity</span>
           {SEVERITIES.map((sev: Severity) => {
             const active = filters.severities.includes(sev);
             return (
               <Button
                 key={sev}
                 type="button"
-                variant={active ? "secondary" : "outline"}
+                variant={active ? "default" : "outline"}
                 size="sm"
                 aria-pressed={active}
-                className={cn("h-7 text-xs", active && "border-foreground/40 font-semibold")}
+                className="h-7 text-xs"
                 onClick={() =>
                   onChange({
                     ...filters,
@@ -156,6 +164,7 @@ export function FindingsFiltersBar({
                   })
                 }
               >
+                <span aria-hidden="true" className={cn("size-1.5 rounded-full", SEVERITY_DOT[sev])} />
                 {severityLabel(sev)}
               </Button>
             );
@@ -163,17 +172,17 @@ export function FindingsFiltersBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status filter">
-          <span className="text-xs font-semibold text-muted-foreground">Status:</span>
+          <span className="w-14 text-xs text-muted-foreground sm:w-auto">Status</span>
           {FINDING_STATUSES.map((st: FindingStatus) => {
             const active = filters.statuses.includes(st);
             return (
               <Button
                 key={st}
                 type="button"
-                variant={active ? "secondary" : "outline"}
+                variant={active ? "default" : "outline"}
                 size="sm"
                 aria-pressed={active}
-                className={cn("h-7 text-xs", active && "border-foreground/40 font-semibold")}
+                className="h-7 text-xs"
                 onClick={() =>
                   onChange({
                     ...filters,
@@ -187,25 +196,20 @@ export function FindingsFiltersBar({
             );
           })}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {filters.newInScan ? (
-            <Badge variant="outline" className="gap-1.5 font-normal">
-              <span>{`New in scan ${filters.newInScan.slice(0, 8)}`}</span>
-              <button
-                type="button"
-                aria-label="Clear new in scan filter"
-                className="rounded hover:bg-muted"
-                onClick={() => onChange({ ...filters, newInScan: undefined, page: 1 })}
-              >
-                <X aria-hidden="true" className="size-3" />
-              </button>
-            </Badge>
-          ) : null}
-        </div>
-        <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={onClear}>
+        {filters.newInScan ? (
+          <Badge variant="outline" className="gap-1.5 font-normal">
+            <span>{`New in scan ${filters.newInScan.slice(0, 8)}`}</span>
+            <button
+              type="button"
+              aria-label="Clear new in scan filter"
+              className="rounded hover:bg-muted"
+              onClick={() => onChange({ ...filters, newInScan: undefined, page: 1 })}
+            >
+              <X aria-hidden="true" className="size-3" />
+            </button>
+          </Badge>
+        ) : null}
+        <Button type="button" variant="ghost" size="sm" className="h-7 text-xs sm:ml-auto" onClick={onClear}>
           Clear filters
         </Button>
       </div>

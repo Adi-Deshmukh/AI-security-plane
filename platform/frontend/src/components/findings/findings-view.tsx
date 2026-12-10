@@ -26,7 +26,7 @@ import {
   parseFindingFilters,
   serializeFindingFilters,
 } from "@/lib/findings-filters";
-import { formatRelative, useNow } from "@/lib/relative-time";
+import { formatRelative, formatTimestamp, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
 import { FindingsFiltersBar } from "./findings-filters-bar";
@@ -96,7 +96,7 @@ export function FindingsView() {
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <CardTitle>
-              <h2 className="text-base leading-6 font-semibold">Findings list</h2>
+              <h2 className="text-base leading-6 font-medium">Findings list</h2>
             </CardTitle>
             <CardDescription className="leading-5 tabular-nums">
               {findingsQuery.data
@@ -122,7 +122,7 @@ export function FindingsView() {
             hasCustomFilter ? (
               <div className="flex flex-col items-center gap-3 rounded-md border border-dashed py-12 text-center">
                 <ShieldAlert aria-hidden="true" className="size-6 text-muted-foreground" />
-                <h3 className="text-base leading-6 font-semibold">
+                <h3 className="text-base leading-6 font-medium">
                   No findings match these filters
                 </h3>
                 <p className="max-w-md text-sm leading-5 text-muted-foreground">
@@ -135,7 +135,7 @@ export function FindingsView() {
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-md border border-dashed py-12 text-center">
                 <ShieldAlert aria-hidden="true" className="size-6 text-muted-foreground" />
-                <h3 className="text-base leading-6 font-semibold">No findings yet</h3>
+                <h3 className="text-base leading-6 font-medium">No findings yet</h3>
                 <p className="max-w-md text-sm leading-5 text-muted-foreground">
                   Run a scan from Repositories to see results.
                 </p>
@@ -173,7 +173,7 @@ export function FindingsView() {
                             href={`/findings/${f.id}`}
                             className="flex flex-col gap-0.5 hover:underline"
                           >
-                            <span className="text-sm font-semibold text-foreground">
+                            <span className="text-sm font-medium text-foreground">
                               {f.rule_name}
                             </span>
                             <span className="font-mono text-xs text-muted-foreground">
@@ -204,7 +204,7 @@ export function FindingsView() {
                         <TableCell>
                           <span
                             className="tabular-nums text-sm text-muted-foreground"
-                            title={new Date(f.last_seen_at).toLocaleString()}
+                            title={formatTimestamp(f.last_seen_at)}
                           >
                             {formatRelative(Date.parse(f.last_seen_at), now)}
                           </span>

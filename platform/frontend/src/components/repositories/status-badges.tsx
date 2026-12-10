@@ -11,7 +11,7 @@ import type {
 export function ConnectionStatusBadge({ status }: { status: ConnectionStatusName }) {
   switch (status) {
     case "connected":
-      return <StatusBadge tone="ok">Connected</StatusBadge>;
+      return <StatusBadge tone="done">Connected</StatusBadge>;
     case "access_denied":
       return <StatusBadge tone="warning">Access denied</StatusBadge>;
     case "token_missing":
@@ -41,12 +41,12 @@ export function ScanStatusBadge({
     case "not_scanned":
       return <StatusBadge tone="neutral">Not scanned</StatusBadge>;
     case "pending":
-      return <StatusBadge tone="neutral">Pending</StatusBadge>;
+      return <StatusBadge tone="progress">Pending</StatusBadge>;
     case "running":
       if (cancelRequestedAt) {
         return <StatusBadge tone="neutral">Cancelling…</StatusBadge>;
       }
-      return <StatusBadge tone="warning">Running</StatusBadge>;
+      return <StatusBadge tone="progress">Running</StatusBadge>;
     case "completed":
       if (aiDegraded || (errorCount && errorCount > 0)) {
         return <StatusBadge tone="warning">Completed with errors</StatusBadge>;
@@ -65,7 +65,7 @@ export function ScanStatusBadge({
 export function CiStatusBadge({ status }: { status: CiStatusName }) {
   switch (status) {
     case "installed":
-      return <StatusBadge tone="ok">Push scans: on</StatusBadge>;
+      return <StatusBadge tone="done">Push scans: on</StatusBadge>;
     case "failed":
       return <StatusBadge tone="error">Push scans: failed</StatusBadge>;
     case "not_installed":

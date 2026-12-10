@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-site), var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --color-status-ok: var(--status-ok);
   --color-status-warning: var(--status-warning);
@@ -58,90 +58,96 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Paper and graphite, shared with the /product site (site-tokens.css).
+     Ink carries the primary action and selection; colour is reserved for
+     state: red for findings and failures, green for passed and merged,
+     amber for medium and warnings. */
+  --background: #fafaf9;
+  --foreground: #171716;
+  --card: #ffffff;
+  --card-foreground: #171716;
+  --popover: #ffffff;
+  --popover-foreground: #171716;
+  --primary: #171716;
+  --primary-foreground: #fafaf9;
+  --secondary: #f1f0ed;
+  --secondary-foreground: #171716;
+  --muted: #f1f0ed;
+  /* 6.2:1 on the paper ground */
+  --muted-foreground: #5f5e5a;
+  --accent: #f1f0ed;
+  --accent-foreground: #171716;
+  --destructive: #b42318;
+  --border: #e7e6e3;
+  --input: #dcdbd7;
+  --ring: #171716;
+  --chart-1: #171716;
+  --chart-2: #52514d;
+  --chart-3: #8a8985;
+  --chart-4: #b5b4af;
+  --chart-5: #dcdbd7;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --status-ok: #15803d;
-  --status-warning: #b45309;
+  --sidebar: #f4f3f1;
+  --sidebar-foreground: #171716;
+  --sidebar-primary: #171716;
+  --sidebar-primary-foreground: #fafaf9;
+  --sidebar-accent: #e7e6e3;
+  --sidebar-accent-foreground: #171716;
+  --sidebar-border: #e7e6e3;
+  --sidebar-ring: #171716;
+  --status-ok: #1f7a4d;
+  --status-warning: #a15c07;
   --status-neutral: var(--muted-foreground);
   --status-error: var(--destructive);
-  --severity-critical: #b91c1c;
+  --severity-critical: #b42318;
   --severity-high: #c2410c;
-  --severity-medium: #a16207;
-  --severity-low: #1d4ed8;
-  --severity-info: #525252;
+  --severity-medium: #a15c07;
+  --severity-low: #52514d;
+  --severity-info: #6b6a66;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.922 0 0);
-  --sidebar-primary-foreground: oklch(0.205 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-  --status-ok: #4ade80;
-  --status-warning: #fbbf24;
+  /* The same graphite ramp after dark: depth from surface steps, not shadows */
+  --background: #121211;
+  --foreground: #ecebe8;
+  --card: #1a1a19;
+  --card-foreground: #ecebe8;
+  --popover: #1f1f1d;
+  --popover-foreground: #ecebe8;
+  --primary: #ecebe8;
+  --primary-foreground: #171716;
+  --secondary: #242422;
+  --secondary-foreground: #ecebe8;
+  --muted: #242422;
+  --muted-foreground: #a3a29d;
+  --accent: #2a2a28;
+  --accent-foreground: #ecebe8;
+  --destructive: #f0705f;
+  --border: #2c2c2a;
+  --input: #363633;
+  --ring: #ecebe8;
+  --chart-1: #ecebe8;
+  --chart-2: #b5b4af;
+  --chart-3: #8a8985;
+  --chart-4: #5f5e5a;
+  --chart-5: #3a3a37;
+  --sidebar: #0e0e0d;
+  --sidebar-foreground: #ecebe8;
+  --sidebar-primary: #ecebe8;
+  --sidebar-primary-foreground: #171716;
+  --sidebar-accent: #242422;
+  --sidebar-accent-foreground: #ecebe8;
+  --sidebar-border: #242422;
+  --sidebar-ring: #ecebe8;
+  --status-ok: #4ead7c;
+  --status-warning: #d9a04a;
   --status-neutral: var(--muted-foreground);
   --status-error: var(--destructive);
-  --severity-critical: #f87171;
-  --severity-high: #fb923c;
-  --severity-medium: #facc15;
-  --severity-low: #60a5fa;
-  --severity-info: #a3a3a3;
+  --severity-critical: #f0705f;
+  --severity-high: #ec8a52;
+  --severity-medium: #d9a04a;
+  --severity-low: #b5b4af;
+  --severity-info: #8a8985;
 }
 
 @layer base {
@@ -153,6 +159,16 @@
   }
   html {
     @apply font-sans;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--foreground) 18%, transparent);
+  }
+  body {
+    font-feature-settings: "ss01", "cv11";
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
 }
 @media (prefers-reduced-motion: reduce) {

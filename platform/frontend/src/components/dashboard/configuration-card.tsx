@@ -74,7 +74,7 @@ function Rows({ data }: { data: SettingsOverview }) {
       </ConfigRow>
       <ConfigRow label="Scanning preferences" href="/settings#scanning" linkLabel="Configure scanning">
         {data.scanning.customized ? (
-          <StatusBadge tone="ok">Customized</StatusBadge>
+          <StatusBadge tone="done">Customized</StatusBadge>
         ) : (
           <StatusBadge tone="neutral">Using defaults</StatusBadge>
         )}
@@ -98,7 +98,7 @@ export function ConfigurationCard() {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2 className="text-base leading-6 font-semibold">Configuration</h2>
+          <h2 className="text-base leading-6 font-medium">Configuration</h2>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

@@ -33,7 +33,7 @@ export function SeverityBadge({ severity }: { severity: string }) {
     text: "text-foreground",
   };
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", meta.text)}>
+    <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", meta.text)}>
       <span aria-hidden="true" className={cn("size-2 rounded-full", meta.dot)} />
       {meta.label}
     </span>

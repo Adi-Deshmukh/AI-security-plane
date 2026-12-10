@@ -84,13 +84,13 @@ export function IgnoreFindingDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Ignore finding?</AlertDialogTitle>
           <AlertDialogDescription className="text-foreground">
-            Ignoring <span className="font-semibold">{ruleName}</span> hides it from active triage
+            Ignoring <span className="font-medium">{ruleName}</span> hides it from active triage
             without affecting future scanner detection. A reason is required and recorded in finding
             history.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="ignore-reason-textarea" className="text-sm font-semibold">
+          <Label htmlFor="ignore-reason-textarea" className="text-sm font-medium">
             Reason (required, 3–500 characters)
           </Label>
           <Textarea

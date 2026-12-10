@@ -18,7 +18,7 @@ import {
   useSyncRepository,
 } from "@/lib/api/repositories";
 import { isActiveScan, isAiDegraded, useRepositoryScans } from "@/lib/api/scans";
-import { formatRelative, useNow } from "@/lib/relative-time";
+import { formatRelative, formatTimestamp, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
 import { CancelScanButton } from "./cancel-scan-button";
@@ -99,7 +99,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl leading-8 font-semibold">{repo.full_name}</h1>
+              <h1 className="text-2xl leading-8 font-medium">{repo.full_name}</h1>
               <VisibilityBadge isPrivate={repo.is_private} />
               <Badge variant="outline" className="font-normal">
                 GitHub
@@ -165,7 +165,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2 className="text-base leading-6 font-semibold">Repository Metadata</h2>
+              <h2 className="text-base leading-6 font-medium">Repository details</h2>
             </CardTitle>
             <CardDescription className="leading-5">
               Stored repository identity, access URL and synchronization state.
@@ -176,7 +176,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
               <MetadataField label="Repository ID">
                 <span className="font-mono text-xs">{repo.id}</span>
               </MetadataField>
-              <MetadataField label="Provider Repository ID">
+              <MetadataField label="Provider repository ID">
                 <span className="font-mono text-xs tabular-nums">{repo.provider_repo_id}</span>
               </MetadataField>
               <MetadataField label="Owner">{repo.owner}</MetadataField>
@@ -209,15 +209,15 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
                 <ConnectionStatusBadge status={repo.connection_status} />
               </MetadataField>
               <MetadataField label="Created">
-                <span className="tabular-nums">
-                  {new Date(repo.created_at).toLocaleString()} (
+                <span>
+                  {formatTimestamp(repo.created_at)} (
                   {formatRelative(Date.parse(repo.created_at), now)})
                 </span>
               </MetadataField>
               <MetadataField label="Last synced">
-                <span className="tabular-nums">
+                <span>
                   {repo.last_synced_at
-                    ? `${new Date(repo.last_synced_at).toLocaleString()} (${formatRelative(
+                    ? `${formatTimestamp(repo.last_synced_at)} (${formatRelative(
                         Date.parse(repo.last_synced_at),
                         now,
                       )})`
@@ -233,7 +233,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <GitCommitHorizontal aria-hidden="true" className="size-4 text-muted-foreground" />
-                <h2 className="text-base leading-6 font-semibold">Last Commit</h2>
+                <h2 className="text-base leading-6 font-medium">Last commit</h2>
               </CardTitle>
               <CardDescription className="leading-5">
                 Latest commit recorded on the default branch ({repo.default_branch}).
@@ -252,9 +252,9 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
                     {repo.last_commit.author ?? "Unknown"}
                   </MetadataField>
                   <MetadataField label="Committed">
-                    <span className="tabular-nums">
+                    <span>
                       {repo.last_commit.committed_at
-                        ? `${new Date(repo.last_commit.committed_at).toLocaleString()} (${formatRelative(
+                        ? `${formatTimestamp(repo.last_commit.committed_at)} (${formatRelative(
                             Date.parse(repo.last_commit.committed_at),
                             now,
                           )})`
@@ -273,7 +273,7 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2 className="text-base leading-6 font-semibold">Last Scan</h2>
+                <h2 className="text-base leading-6 font-medium">Last scan</h2>
               </CardTitle>
               <CardDescription className="leading-5">
                 Security scanning status for this repository.
@@ -295,9 +295,9 @@ export function RepositoryDetailView({ repositoryId }: { repositoryId: string })
                   <span className="font-mono text-xs">{repo.last_scanned_sha ?? "—"}</span>
                 </MetadataField>
                 <MetadataField label="Last scanned at">
-                  <span className="tabular-nums">
+                  <span>
                     {repo.last_scanned_at
-                      ? new Date(repo.last_scanned_at).toLocaleString()
+                      ? formatTimestamp(repo.last_scanned_at)
                       : "Never scanned"}
                   </span>
                 </MetadataField>

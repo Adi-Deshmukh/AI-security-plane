@@ -87,7 +87,7 @@ export function ScanningSection({ data }: { data: SettingsOverview["scanning"] }
     <SettingsCard
       id="scanning"
       title="Scanning preferences"
-      description="Defaults applied when scans run in Phase 3."
+      description="Defaults applied to every scan."
       onSubmit={onSubmit}
       footer={<SubmitButton pending={update.isPending}>Save scanning preferences</SubmitButton>}
     >
@@ -116,7 +116,7 @@ export function ScanningSection({ data }: { data: SettingsOverview["scanning"] }
         className="flex flex-col gap-2"
         aria-describedby={describedBy("scan-categories-help", errors.enabled_categories && "scan-categories-error")}
       >
-        <legend className="mb-2 text-sm leading-5 font-semibold">Scanner categories</legend>
+        <legend className="mb-2 text-sm leading-5 font-medium">Scanner categories</legend>
         <div className="flex flex-wrap gap-4">
           {CATEGORIES.map((c) => (
             <div key={c.value} className="flex items-center gap-2">

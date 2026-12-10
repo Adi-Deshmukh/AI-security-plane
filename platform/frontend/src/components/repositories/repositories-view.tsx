@@ -145,7 +145,7 @@ function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/repositories/${repo.id}`}
-              className="text-base leading-6 font-semibold hover:underline"
+              className="text-base leading-6 font-medium hover:underline"
             >
               {repo.full_name}
             </Link>
@@ -201,7 +201,7 @@ function RepositoryRow({ repo, now }: { repo: RepositoryOut; now: number }) {
         <GitCommitHorizontal aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
         {repo.last_commit ? (
           <>
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-medium text-foreground">
               {repo.last_commit.sha.slice(0, 7)}
             </span>
             <span className="min-w-0 flex-1 truncate text-foreground">
@@ -264,7 +264,7 @@ export function RepositoriesView() {
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
             <CardTitle>
-              <h2 className="text-base leading-6 font-semibold">Connected Repositories</h2>
+              <h2 className="text-base leading-6 font-medium">Connected repositories</h2>
             </CardTitle>
             <CardDescription className="leading-5">
               Repositories connected for code pattern and secret scanning.
@@ -296,13 +296,13 @@ export function RepositoriesView() {
           ) : repos.data.items.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-12 text-center">
               <FolderGit2 aria-hidden="true" className="size-6 text-muted-foreground" />
-              <h3 className="text-base leading-6 font-semibold">
+              <h3 className="text-base leading-6 font-medium">
                 {search.trim() ? "No matching repositories" : "No repositories connected yet"}
               </h3>
               <p className="max-w-md text-sm leading-5 text-muted-foreground">
                 {search.trim()
                   ? "No connected repositories match your current search filter."
-                  : "Use the Add GitHub Repositories panel above to discover accessible repositories or import one by owner/name."}
+                  : "Use the Add GitHub repositories panel above to discover accessible repositories or import one by owner/name."}
               </p>
             </div>
           ) : (

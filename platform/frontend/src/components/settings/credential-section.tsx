@@ -56,7 +56,7 @@ export function CredentialSection({ meta }: { meta: CredentialMetadata }) {
     <SettingsCard
       id="github"
       title="GitHub"
-      description="A personal access token used to read repositories and open pull requests in later phases."
+      description="A personal access token used to read repositories and open remediation pull requests."
       onSubmit={onSubmit}
       footer={
         <div className="flex flex-wrap items-center gap-2">

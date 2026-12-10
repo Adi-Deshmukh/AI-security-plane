@@ -134,7 +134,7 @@ test("scan completion auto-generates a proposal; operator reviews and accepts it
     // No button press: the completed scan queued the proposal itself.
     const finding = await pickLegacyFinding(page, repositoryId);
     await page.goto(`/findings/${finding.id}`);
-    await expect(page.getByRole("heading", { name: "AI Fix Proposal" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI fix proposal" })).toBeVisible();
     expect(await page.getByRole("button", { name: "Propose fix" }).count()).toBe(0);
     await expect(page.getByText(/Generating|Awaiting review/).first()).toBeVisible({
       timeout: 15_000,

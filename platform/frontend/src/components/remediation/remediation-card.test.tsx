@@ -401,7 +401,7 @@ describe("RemediationCard", () => {
   ])("never claims more than static checks for a %s attempt", async (_name, entry) => {
     fakeRemediationApi({ sequence: [entry] });
     const { container } = renderCard();
-    await screen.findByText("AI Fix Proposal");
+    await screen.findByText("AI fix proposal");
     await waitFor(() => expect(container.textContent).not.toBe(""));
 
     const text =

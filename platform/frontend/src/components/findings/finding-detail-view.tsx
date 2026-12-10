@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFinding, useUnignoreFinding } from "@/lib/api/findings";
 import { repositoryErrorMessage } from "@/lib/api/repositories";
-import { formatRelative, useNow } from "@/lib/relative-time";
+import { formatRelative, formatTimestamp, useNow } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
 import { RemediationCard } from "@/components/remediation/remediation-card";
@@ -95,7 +95,11 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
 
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[1.75rem] leading-9 font-medium tracking-[-0.02em]">{finding.rule_name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {finding.repository_full_name} · {finding.scanner}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <SeverityBadge severity={finding.severity} />
               <FindingStatusBadge status={finding.status} />
               <Badge variant="outline" className="font-mono text-xs font-normal">
@@ -112,10 +116,6 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
               commitSha={finding.origin?.commit_sha}
               commitSubject={finding.origin?.commit_subject}
             />
-            <h1 className="text-2xl leading-8 font-semibold">{finding.rule_name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {finding.repository_full_name} · {finding.scanner}
-            </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -146,7 +146,7 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
             <span>{finding.ignored_reason}</span>
             {finding.ignored_at ? (
               <span className="ml-2 text-xs text-muted-foreground tabular-nums">
-                ({new Date(finding.ignored_at).toLocaleString()})
+                ({formatTimestamp(finding.ignored_at)})
               </span>
             ) : null}
           </AlertDescription>
@@ -157,7 +157,7 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2 className="text-base leading-6 font-semibold">Location & Rule Metadata</h2>
+              <h2 className="text-base leading-6 font-medium">Location and rule</h2>
             </CardTitle>
             <CardDescription className="leading-5">
               Source location at the scanned commit and rule classification.
@@ -201,14 +201,14 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
                 <span className="font-mono text-xs">{finding.scanner}</span>
               </DetailField>
               <DetailField label="First seen">
-                <span className="tabular-nums" title={new Date(finding.first_seen_at).toLocaleString()}>
-                  {new Date(finding.first_seen_at).toLocaleString()} (
+                <span title={formatTimestamp(finding.first_seen_at)}>
+                  {formatTimestamp(finding.first_seen_at)} (
                   {formatRelative(Date.parse(finding.first_seen_at), now)})
                 </span>
               </DetailField>
               <DetailField label="Last seen">
-                <span className="tabular-nums" title={new Date(finding.last_seen_at).toLocaleString()}>
-                  {new Date(finding.last_seen_at).toLocaleString()} (
+                <span title={formatTimestamp(finding.last_seen_at)}>
+                  {formatTimestamp(finding.last_seen_at)} (
                   {formatRelative(Date.parse(finding.last_seen_at), now)})
                 </span>
               </DetailField>
@@ -220,7 +220,7 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2 className="text-base leading-6 font-semibold">Redacted Evidence</h2>
+                <h2 className="text-base leading-6 font-medium">Redacted evidence</h2>
               </CardTitle>
               <CardDescription className="leading-5">
                 Matched code snippet with secret tokens masked before storage.
@@ -236,16 +236,16 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2 className="text-base leading-6 font-semibold">Description & Remediation</h2>
+                <h2 className="text-base leading-6 font-medium">Description and remediation</h2>
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm leading-5">
               <div>
-                <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Description</h3>
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">Description</h3>
                 <p className="text-foreground">{finding.description}</p>
               </div>
               <div>
-                <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Remediation</h3>
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">Remediation</h3>
                 <p className="text-foreground">{finding.remediation}</p>
               </div>
             </CardContent>
@@ -258,7 +258,7 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2 className="text-base leading-6 font-semibold">Status History</h2>
+            <h2 className="text-base leading-6 font-medium">Status history</h2>
           </CardTitle>
           <CardDescription className="leading-5">
             Chronological lifecycle transitions recorded by scanner runs and triage actions.
@@ -276,7 +276,7 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-foreground">
+                      <span className="font-medium text-foreground">
                         {entry.actor === "user" ? "You" : "Scanner"}
                       </span>
                       <span className="text-muted-foreground">
@@ -287,9 +287,9 @@ export function FindingDetailView({ findingId }: { findingId: string }) {
                     </div>
                     <span
                       className="text-xs text-muted-foreground tabular-nums"
-                      title={new Date(entry.created_at).toLocaleString()}
+                      title={formatTimestamp(entry.created_at)}
                     >
-                      {new Date(entry.created_at).toLocaleString()}
+                      {formatTimestamp(entry.created_at)}
                     </span>
                   </div>
                   {entry.reason ? (

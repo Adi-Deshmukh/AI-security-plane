@@ -74,7 +74,7 @@ export function DiscoverRepositoriesPanel({ tokenConfigured }: { tokenConfigured
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <CardTitle>
-            <h2 className="text-base leading-6 font-semibold">Add GitHub Repositories</h2>
+            <h2 className="text-base leading-6 font-medium">Add GitHub repositories</h2>
           </CardTitle>
           <CardDescription className="leading-5">
             Discover repositories accessible to your token or import one by owner/name or GitHub HTTPS clone URL.
@@ -213,7 +213,7 @@ export function DiscoverRepositoriesPanel({ tokenConfigured }: { tokenConfigured
                       >
                         <div className="flex min-w-0 flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate text-sm leading-5 font-semibold">
+                            <span className="truncate text-sm leading-5 font-medium">
                               {repo.full_name}
                             </span>
                             <VisibilityBadge isPrivate={repo.is_private} />

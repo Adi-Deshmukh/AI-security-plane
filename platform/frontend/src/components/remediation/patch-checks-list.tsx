@@ -51,7 +51,7 @@ export function PatchChecksList({
     thresholdSeverity !== null && checks.some((check) => check.name === "new_findings");
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold text-muted-foreground">Patch checks</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">Patch checks</h3>
       <p className="text-xs text-muted-foreground">
         Static re-scan of the patched file. No repository code was executed.
       </p>
@@ -62,7 +62,7 @@ export function PatchChecksList({
             <li key={`${check.name}-${index}`} className="flex flex-col gap-1 px-4 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <CheckResultBadge result={check.result} />
-                <span className="text-sm font-semibold">
+                <span className="text-sm font-medium">
                   {CHECK_LABELS[check.name] ?? check.name}
                 </span>
               </div>

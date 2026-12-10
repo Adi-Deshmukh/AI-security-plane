@@ -11,7 +11,7 @@ export function credentialState(meta: CredentialMetadata): CredentialState {
 
 export function CredentialStateBadge({ state }: { state: CredentialState }) {
   if (state === "reenter") return <StatusBadge tone="warning">Re-enter required</StatusBadge>;
-  if (state === "configured") return <StatusBadge tone="ok">Configured</StatusBadge>;
+  if (state === "configured") return <StatusBadge tone="done">Configured</StatusBadge>;
   return <StatusBadge tone="neutral">Not configured</StatusBadge>;
 }
 

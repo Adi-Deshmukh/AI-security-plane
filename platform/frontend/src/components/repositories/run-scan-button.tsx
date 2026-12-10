@@ -95,7 +95,7 @@ export function RunScanButton({
           className="flex flex-col items-start gap-0.5 py-2"
           onClick={() => startScan("full")}
         >
-          <span className="text-sm font-semibold text-foreground">Full scan</span>
+          <span className="text-sm font-medium text-foreground">Full scan</span>
           <span className="text-xs text-muted-foreground">
             Scans all eligible files on the default branch.
           </span>
@@ -104,7 +104,7 @@ export function RunScanButton({
           className="flex flex-col items-start gap-0.5 py-2"
           onClick={() => startScan("incremental")}
         >
-          <span className="text-sm font-semibold text-foreground">Incremental scan</span>
+          <span className="text-sm font-medium text-foreground">Incremental scan</span>
           <span className="text-xs text-muted-foreground">{INCREMENTAL_HELPER_COPY}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

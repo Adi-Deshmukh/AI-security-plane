@@ -63,12 +63,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       </a>
       <AppSidebar email={me.data.email} />
       <SidebarInset>
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-sidebar px-4">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
           <SidebarTrigger aria-label="Toggle sidebar" />
           <Separator orientation="vertical" className="h-4" />
-          <span className="text-sm leading-5 text-foreground">{title}</span>
+          <span className="text-sm leading-5 font-medium text-foreground">{title}</span>
         </header>
-        <main id="main-content" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 outline-none md:px-8 md:py-8">
           {children}
         </main>
       </SidebarInset>

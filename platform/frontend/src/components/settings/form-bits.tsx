@@ -26,7 +26,7 @@ export function SettingsCard({
     <Card id={id} className="scroll-mt-16" aria-labelledby={titleId} role="region">
       <CardHeader>
         <CardTitle>
-          <h2 id={titleId} className="text-base leading-6 font-semibold">
+          <h2 id={titleId} className="text-base leading-6 font-medium">
             {title}
           </h2>
         </CardTitle>

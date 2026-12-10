@@ -6,7 +6,6 @@ import {
   LogOut,
   Settings,
   ShieldAlert,
-  ShieldCheck,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -15,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,7 +72,7 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
       <SidebarMenuButton
         isActive={active}
         tooltip={item.label}
-        className="data-active:shadow-[inset_2px_0_0_var(--sidebar-primary)]"
+        className="after:absolute after:top-1/2 after:left-0 after:h-4 after:w-0.5 after:-translate-y-1/2 after:rounded-full after:bg-sidebar-primary after:opacity-0 after:transition-opacity data-active:after:opacity-100"
         render={<Link href={item.href} aria-current={active ? "page" : undefined} />}
       >
         <Icon aria-hidden="true" />
@@ -121,8 +121,8 @@ export function AppSidebar({ email }: { email: string }) {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <div className="flex h-8 items-center gap-2 px-2">
-          <ShieldCheck aria-hidden="true" className="size-5 shrink-0" />
-          <span className="text-sm leading-5 font-semibold group-data-[collapsible=icon]:hidden">
+          <BrandMark className="text-sidebar-primary" />
+          <span className="truncate text-sm leading-5 font-medium group-data-[collapsible=icon]:hidden">
             AI Security Control Plane
           </span>
         </div>

@@ -91,7 +91,7 @@ function PrLink({ pr }: { pr: PullRequestOut }) {
       href={pr.pr_url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-sm font-semibold underline underline-offset-2"
+      className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2"
     >
       Pull request #{pr.pr_number}
       <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -193,7 +193,7 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
     if (pr.status === "merged") {
       return (
         <div className="flex flex-col gap-1 text-sm">
-          <span className="inline-flex items-center gap-2 font-semibold">
+          <span className="inline-flex items-center gap-2 font-medium">
             <GitMerge aria-hidden="true" className="size-4 text-status-ok" />
             Merged into {pr.base_branch}
             {pr.merge_commit_sha !== null && (
@@ -309,7 +309,7 @@ export function PullRequestPanel({ remediationId }: { remediationId: string }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="pull-request-heading">
       <Separator />
-      <h3 id="pull-request-heading" className="text-xs font-semibold text-muted-foreground">
+      <h3 id="pull-request-heading" className="text-xs font-medium text-muted-foreground">
         Pull request
       </h3>
       {body()}

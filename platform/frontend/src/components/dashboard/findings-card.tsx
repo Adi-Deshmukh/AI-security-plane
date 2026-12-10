@@ -12,6 +12,14 @@ import { useFindingsSummary } from "@/lib/api/findings";
 import { SEVERITIES } from "@/lib/findings-filters";
 import { cn } from "@/lib/utils";
 
+const SEVERITY_BAR: Record<string, string> = {
+  critical: "bg-severity-critical",
+  high: "bg-severity-high",
+  medium: "bg-severity-medium",
+  low: "bg-severity-low",
+  info: "bg-severity-info",
+};
+
 export function FindingsCard() {
   const query = useFindingsSummary();
 
@@ -26,7 +34,7 @@ export function FindingsCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ShieldAlert aria-hidden="true" className="size-4 text-muted-foreground" />
-          <h2 className="text-base leading-6 font-semibold">Open findings</h2>
+          <h2 className="text-base leading-6 font-medium">Open findings</h2>
         </CardTitle>
         <CardDescription className="leading-5">
           Open and reopened findings across connected repositories.
@@ -46,7 +54,7 @@ export function FindingsCard() {
           />
         ) : totalOpen === 0 ? (
           <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-4">
-            <h3 className="text-base leading-6 font-semibold">No open findings</h3>
+            <h3 className="text-base leading-6 font-medium">No open findings</h3>
             <p className="text-sm leading-5 text-muted-foreground">
               Run a scan from Repositories.
             </p>
@@ -59,9 +67,9 @@ export function FindingsCard() {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-2xl leading-8 font-semibold tabular-nums">
+              <span className="text-4xl leading-10 font-medium tracking-[-0.02em] tabular-nums">
                 {`${totalOpen} open`}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -69,19 +77,35 @@ export function FindingsCard() {
               </span>
             </div>
 
-            <ul className="flex flex-col gap-2">
+            {/* Share of open findings by severity: one stacked bar, state colours only */}
+            <div aria-hidden="true" className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
+              {SEVERITIES.map((sev) => {
+                const count = query.data.open_by_severity[sev] ?? 0;
+                if (count === 0) return null;
+                return (
+                  <span
+                    key={sev}
+                    className={cn("h-full first:rounded-l-full last:rounded-r-full", SEVERITY_BAR[sev])}
+                    style={{ flexGrow: count }}
+                  />
+                );
+              })}
+            </div>
+
+            <ul className="flex flex-col divide-y border-y">
               {SEVERITIES.map((sev) => {
                 const count = query.data.open_by_severity[sev] ?? 0;
                 return (
                   <li key={sev}>
                     <Link
                       href={`/findings?severity=${sev}&status=open&status=reopened`}
-                      className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm hover:bg-muted/50"
+                      className={cn(
+                        "flex h-9 items-center justify-between px-1 text-sm transition-colors hover:bg-muted/60",
+                        count === 0 && "opacity-60",
+                      )}
                     >
                       <SeverityBadge severity={sev} />
-                      <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
-                        {count}
-                      </span>
+                      <span className="font-mono text-xs tabular-nums text-foreground">{count}</span>
                     </Link>
                   </li>
                 );

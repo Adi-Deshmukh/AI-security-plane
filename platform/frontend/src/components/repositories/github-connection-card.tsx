@@ -44,7 +44,7 @@ export function ValidationSummary({ result }: { result: GitHubTokenValidationOut
       >
         <StatusBadge tone="ok">Valid</StatusBadge>
         {result.login ? (
-          <span className="font-mono font-semibold text-foreground">@{result.login}</span>
+          <span className="font-mono font-medium text-foreground">@{result.login}</span>
         ) : null}
         {result.token_type ? (
           <span className="text-foreground">{TOKEN_TYPE_LABELS[result.token_type]}</span>
@@ -91,7 +91,7 @@ export function GitHubConnectionCard({
         <div className="flex flex-col gap-1">
           <CardTitle className="flex items-center gap-2">
             <KeyRound aria-hidden="true" className="size-4 text-muted-foreground" />
-            <h2 className="text-base leading-6 font-semibold">GitHub Access</h2>
+            <h2 className="text-base leading-6 font-medium">GitHub access</h2>
           </CardTitle>
           <CardDescription className="leading-5">
             Validate the stored personal access token on the backend before discovering or importing repositories.

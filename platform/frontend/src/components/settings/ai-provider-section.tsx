@@ -94,7 +94,7 @@ export function AIProviderSection({ data }: { data: SettingsOverview }) {
     <SettingsCard
       id="ai"
       title="AI provider"
-      description="Provider and model used for analysis and remediation in later phases."
+      description="Provider and model used for scan analysis and fix proposals."
       onSubmit={onSubmit}
       footer={<SubmitButton pending={update.isPending}>Save AI settings</SubmitButton>}
     >

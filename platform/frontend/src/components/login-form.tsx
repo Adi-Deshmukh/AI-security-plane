@@ -1,9 +1,10 @@
 "use client";
 
-import { LoaderCircle, ShieldCheck } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -99,8 +100,8 @@ export function LoginForm() {
     <Card className="w-full max-w-sm">
       <CardContent className="flex flex-col gap-4 p-8">
         <div className="flex flex-col gap-1">
-          <ShieldCheck aria-hidden="true" className="size-6" />
-          <h1 className="text-2xl leading-8 font-semibold">Sign in</h1>
+          <BrandMark className="mb-3 size-6" />
+          <h1 className="text-2xl leading-8 font-medium tracking-[-0.01em]">Sign in</h1>
           <p className="text-sm leading-5 text-muted-foreground">AI Security Control Plane</p>
         </div>
         {error ? (
