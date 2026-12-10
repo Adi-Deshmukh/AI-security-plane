@@ -1,15 +1,16 @@
 "use client";
 
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   Bot,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   FileCode,
   Folder,
   GitPullRequest,
   Lock,
-  Pause,
-  Play,
-  RotateCcw,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -22,14 +23,24 @@ import {
   type DemoFinding,
   type DemoSeverity,
 } from "@/components/site/demo/demo-data";
+import { scrollPageTo } from "@/components/site/motion/smooth-scroll";
 import { VerdictChip } from "@/components/site/verdict-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type CodeMode = "original" | "proposed" | "diff";
 
-const LAST_STEP = DEMO_STEPS.length - 1;
-const STEP_MS = 2800;
+gsap.registerPlugin(ScrollTrigger);
+
+const STEP_COUNT = DEMO_STEPS.length;
+const LAST_STEP = STEP_COUNT - 1;
+/** Same gate as HorizontalScroll: pin and scrub only on wide screens with motion allowed. */
+const SCRUB_QUERY = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
+/** Scroll distance of the pinned walkthrough, in viewport heights (about 0.35 per stage). */
+const SCRUB_VIEWPORTS = 3.2;
+
+const stepFromProgress = (progress: number) =>
+  Math.min(LAST_STEP, Math.max(0, Math.floor(progress * STEP_COUNT)));
 
 const SEVERITY_CLASSES: Record<DemoSeverity, { chip: string; dot: string }> = {
   high: {
@@ -50,34 +61,63 @@ export function ProductDemo() {
   const [fileId, setFileId] = useState("authentication");
   const [findingId, setFindingId] = useState("f-sql-injection");
   const [step, setStep] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [scrubbing, setScrubbing] = useState(false);
   const [modeOverride, setModeOverride] = useState<CodeMode | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
-  const stepRef = useRef(0);
-  useEffect(() => {
-    stepRef.current = step;
-  }, [step]);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const remediationRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<ScrollTrigger | null>(null);
 
-  // Reduced motion: start paused, the visitor drives every step manually.
+  // Wide screens with motion allowed: pin the shell under the site header and
+  // let the visitor's scroll walk the stages. Everywhere else the stages are
+  // stepped with the pills and Back / Next — nothing ever advances on a timer.
   useEffect(() => {
-    const raf = window.requestAnimationFrame(() => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+    const shell = shellRef.current;
+    const bar = barRef.current;
+    if (!shell || !bar) return undefined;
+
+    const mm = gsap.matchMedia();
+    mm.add(SCRUB_QUERY, () => {
+      const trigger = ScrollTrigger.create({
+        trigger: shell,
+        start: "top top+=80",
+        end: () => `+=${Math.round(window.innerHeight * SCRUB_VIEWPORTS)}`,
+        pin: true,
+        // The shell's parent is a flex column, where GSAP turns spacing off by
+        // default; without it the next section scrolls up over the pinned demo.
+        pinSpacing: true,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          bar.style.transform = `scaleX(${Math.max(self.progress, 1 / STEP_COUNT)})`;
+          setStep(stepFromProgress(self.progress));
+        },
+      });
+      triggerRef.current = trigger;
+      setScrubbing(true);
+      setStep(stepFromProgress(trigger.progress));
+      return () => {
+        triggerRef.current = null;
+        setScrubbing(false);
+      };
     });
-    return () => window.cancelAnimationFrame(raf);
+    return () => mm.revert();
   }, []);
 
+  // Outside the pinned mode the progress hairline follows the current stage.
   useEffect(() => {
-    if (!playing) return undefined;
-    const id = window.setInterval(() => {
-      if (stepRef.current >= LAST_STEP) {
-        setPlaying(false);
-        return;
-      }
-      setStep((prev) => Math.min(prev + 1, LAST_STEP));
-    }, STEP_MS);
-    return () => window.clearInterval(id);
-  }, [playing]);
+    if (scrubbing || !barRef.current) return;
+    barRef.current.style.transform = `scaleX(${(step + 1) / STEP_COUNT})`;
+  }, [step, scrubbing]);
+
+  // Pinned mode bounds the shell to the viewport: keep the newest remediation
+  // block (checks, decision, pull request) in view as the stages advance.
+  useEffect(() => {
+    const panel = remediationRef.current;
+    if (!scrubbing || !panel) return;
+    panel.scrollTo({ top: step >= 6 ? panel.scrollHeight : 0, behavior: "smooth" });
+  }, [step, scrubbing]);
 
   const selectedFile = DEMO_FILES.find((f) => f.id === fileId) ?? DEMO_FILES[0]!;
   const selectedFinding: DemoFinding | null =
@@ -88,32 +128,31 @@ export function ProductDemo() {
   const showFindings = step >= 2;
   const vulnerableFileId = DEMO_FILES.find((f) => f.findings[0]?.severity === "high")?.id;
 
-  const pauseAt = (minStep: number) => {
-    setPlaying(false);
-    setStep((prev) => Math.max(prev, minStep));
+  /** Moves to a stage: by scrolling when the walkthrough is pinned, directly otherwise. */
+  const goToStep = (index: number) => {
+    const target = Math.min(LAST_STEP, Math.max(0, index));
+    const trigger = triggerRef.current;
+    if (trigger) {
+      scrollPageTo(trigger.start + ((target + 0.5) / STEP_COUNT) * (trigger.end - trigger.start));
+      return;
+    }
+    setStep(target);
+  };
+  const ensureStep = (minStep: number) => {
+    if (step < minStep) goToStep(minStep);
   };
   const selectFile = (file: DemoFile) => {
     setFileId(file.id);
     setFindingId(file.findings[0]?.id ?? "");
     setDismissed(false);
     setModeOverride(null);
-    pauseAt(2);
+    ensureStep(2);
   };
   const selectFinding = (finding: DemoFinding) => {
     setFindingId(finding.id);
     setDismissed(false);
     setModeOverride(null);
-    pauseAt(3);
-  };
-  const replay = () => {
-    setFileId("authentication");
-    setFindingId("f-sql-injection");
-    setDismissed(false);
-    setModeOverride(null);
-    setStep(0);
-    // Reduced motion: replay resets to the first step but stays paused —
-    // the visitor drives every step manually (matches the initial mount).
-    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    ensureStep(3);
   };
 
   const folders = [...new Set(DEMO_FILES.map((f) => f.folder))];
@@ -134,8 +173,8 @@ export function ProductDemo() {
             </h2>
             <p className="text-base leading-7 text-muted-foreground">
               Open the example repository, watch the scanner flag a file, inspect the finding, and
-              take the fix through validation to your own decision. Click anything — files,
-              findings, stages.
+              take the fix through validation to your own decision. Scroll to walk it, or click
+              anything — files, findings, stages.
             </p>
           </div>
           <span className="rounded border border-[var(--site-accent)] px-2.5 py-1 text-xs text-[var(--site-accent-bright)]">
@@ -143,8 +182,14 @@ export function ProductDemo() {
           </span>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border bg-card/40 shadow-[0_12px_32px_-16px_rgba(23,23,22,0.16)]">
-          {/* Shell header: demo status + transport controls */}
+        <div
+          ref={shellRef}
+          className={cn(
+            "overflow-hidden rounded-2xl border bg-card/40 shadow-[0_12px_32px_-16px_rgba(23,23,22,0.16)]",
+            scrubbing && "flex h-[calc(100svh-6rem)] flex-col",
+          )}
+        >
+          {/* Shell header: demo status + stage stepping */}
           <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
             <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
               aiscp-demo — example repository
@@ -155,39 +200,38 @@ export function ProductDemo() {
               </span>
               <button
                 type="button"
-                onClick={replay}
-                aria-label="Replay demonstration"
+                onClick={() => goToStep(step - 1)}
+                disabled={step === 0}
+                aria-label="Previous stage"
                 className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "min-h-11 min-w-11")}
               >
-                <RotateCcw aria-hidden="true" className="size-4" />
+                <ChevronLeft aria-hidden="true" className="size-4" />
               </button>
               <button
                 type="button"
-                onClick={() => setPlaying((prev) => !prev)}
-                aria-label={playing ? "Pause demonstration" : "Play demonstration"}
+                onClick={() => goToStep(step + 1)}
+                disabled={step === LAST_STEP}
+                aria-label="Next stage"
                 className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "min-h-11 min-w-11")}
               >
-                {playing ? (
-                  <Pause aria-hidden="true" className="size-4" />
-                ) : (
-                  <Play aria-hidden="true" className="size-4" />
-                )}
+                <ChevronRight aria-hidden="true" className="size-4" />
               </button>
             </div>
           </div>
 
           {/* Step progress */}
-          <div className="h-1 bg-border" aria-hidden="true">
+          <div className="h-1 shrink-0 bg-border" aria-hidden="true">
             <div
-              className="h-full origin-left bg-[var(--site-accent)] transition-transform duration-700"
-              style={{
-                transform: `scaleX(${(step + 1) / DEMO_STEPS.length})`,
-                transitionTimingFunction: "var(--site-ease-out)",
-              }}
+              ref={barRef}
+              className={cn(
+                "h-full origin-left scale-x-0 bg-[var(--site-accent)]",
+                !scrubbing && "transition-transform duration-700",
+              )}
+              style={{ transitionTimingFunction: "var(--site-ease-out)" }}
             />
           </div>
           <div
-            className="flex gap-1.5 overflow-x-auto px-4 pt-3"
+            className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pt-3"
             role="group"
             aria-label="Demonstration stages"
           >
@@ -195,15 +239,12 @@ export function ProductDemo() {
               <button
                 key={label}
                 type="button"
-                onClick={() => {
-                  setPlaying(false);
-                  setStep(index);
-                }}
+                onClick={() => goToStep(index)}
                 aria-current={index === step ? "step" : undefined}
                 className={cn(
                   "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs whitespace-nowrap transition-colors duration-200",
                   index === step
-                    ? "border-[var(--site-accent-bright)] bg-[color-mix(in_oklch,var(--site-accent)_22%,transparent)] font-medium text-white"
+                    ? "border-foreground bg-foreground font-medium text-background"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -217,7 +258,12 @@ export function ProductDemo() {
           </p>
 
           {/* Three panels */}
-          <div className="grid lg:grid-cols-12 lg:divide-x lg:divide-[var(--border)]">
+          <div
+            className={cn(
+              "grid lg:grid-cols-12 lg:divide-x lg:divide-[var(--border)]",
+              scrubbing && "mt-3 min-h-0 flex-1 [&>*]:min-h-0 [&>*]:overflow-y-auto",
+            )}
+          >
             {/* LEFT: repository tree */}
             <div className="p-3 lg:col-span-3" aria-label="Repository files">
               <div className="flex flex-col gap-4">
@@ -316,7 +362,8 @@ export function ProductDemo() {
                       {step === 0 ? "No scan yet in this demonstration" : "Scanning — findings will appear here"}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      Press play, or click a file to jump to its findings.
+                      {scrubbing ? "Keep scrolling" : "Press Next"}, or click a file to jump to its
+                      findings.
                     </span>
                   </div>
                 ) : selectedFile.findings.length === 0 ? (
@@ -380,7 +427,15 @@ export function ProductDemo() {
             </div>
 
             {/* RIGHT: AI proposal, validation, human decision, PR */}
-            <div className="flex flex-col gap-4 border-t p-4 lg:col-span-5 lg:border-t-0" aria-label="Remediation proposal and validation">
+            <div
+              ref={remediationRef}
+              className={cn(
+                "flex flex-col gap-4 border-t p-4 lg:col-span-5 lg:border-t-0",
+                // Bounded and scrolling when pinned: blocks keep their own height.
+                scrubbing && "[&>*]:shrink-0",
+              )}
+              aria-label="Remediation proposal and validation"
+            >
               <div className="flex items-center justify-between gap-3">
                 <h3 className="flex items-center gap-2 text-sm font-medium">
                   <Bot aria-hidden="true" className="size-4 text-[var(--site-accent-bright)]" />
@@ -525,10 +580,7 @@ export function ProductDemo() {
                         <button
                           type="button"
                           disabled={hasFailed}
-                          onClick={() => {
-                            setPlaying(false);
-                            setStep(8);
-                          }}
+                          onClick={() => goToStep(LAST_STEP)}
                           className={buttonVariants({ variant: "default", size: "sm" })}
                         >
                           Accept fix
