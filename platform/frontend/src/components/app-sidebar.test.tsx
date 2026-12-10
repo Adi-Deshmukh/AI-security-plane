@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
 }));
 
-import { AppSidebar } from "./app-sidebar";
+import { AppSidebar, PAGE_TITLES } from "./app-sidebar";
 
 function renderSidebar() {
   return render(
@@ -39,10 +39,19 @@ describe("AppSidebar", () => {
     setCsrfToken("csrf-abc");
   });
 
-  it("renders exactly the five navigation links in order", () => {
+  it("renders exactly the six navigation links in order", () => {
     renderSidebar();
     const links = screen.getAllByRole("link").map((a) => a.textContent?.replace("Soon", "").trim());
-    expect(links).toEqual(["Dashboard", "Repositories", "Findings", "Pipelines", "Settings"]);
+    expect(links).toEqual([
+      "Dashboard",
+      "Repositories",
+      "Findings",
+      "Analytics",
+      "Pipelines",
+      "Settings",
+    ]);
+    expect(screen.getByRole("link", { name: /Analytics/ })).toHaveAttribute("href", "/analytics");
+    expect(PAGE_TITLES["/analytics"]).toBe("Analytics");
     expect(screen.getByRole("link", { name: /Dashboard/ })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: /Findings/ })).toHaveTextContent("Findings");
     expect(screen.getByRole("link", { name: /Findings/ })).not.toHaveTextContent("Soon");

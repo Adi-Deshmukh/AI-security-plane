@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChartColumn,
   FolderGit2,
   LayoutDashboard,
   LogOut,
@@ -45,6 +46,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/repositories", label: "Repositories", icon: FolderGit2 },
   { href: "/findings", label: "Findings", icon: ShieldAlert },
+  { href: "/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/pipelines", label: "Pipelines", icon: Workflow, soon: true },
 ];
 const SETTINGS_NAV: NavItem = { href: "/settings", label: "Settings", icon: Settings };
