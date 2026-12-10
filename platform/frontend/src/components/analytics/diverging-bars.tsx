@@ -32,7 +32,8 @@ export function DivergingBars({ data }: { data: DailyBucket[] }) {
   const band = plotW / Math.max(1, data.length);
   const barW = Math.max(1, band - 2);
   const zero = y(0);
-  const ticks = [top, top / 2, 0, -bottom / 2, -bottom];
+  // Counts are whole numbers: drop half-step ticks that would read as fractions.
+  const ticks = [...new Set([top, top / 2, 0, -bottom / 2, -bottom])].filter(Number.isInteger);
 
   const totals = data.reduce(
     (acc, d) => ({

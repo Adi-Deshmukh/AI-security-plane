@@ -57,9 +57,25 @@ function Sections({ overview }: { overview: AnalyticsOverviewOut }) {
       >
         {empty ?? <DivergingBars data={overview.daily} />}
       </Section>
-      <Section title="Scan activity" description="Scans finished per UTC day.">
-        {empty ?? <CalendarHeatmap data={overview.daily} />}
-      </Section>
+      {/* Activity calendar is narrow by nature; pair it with the duration plot */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[auto_minmax(0,1fr)]">
+        <Section title="Scan activity" description="Scans finished per UTC day.">
+          {empty ?? <CalendarHeatmap data={overview.daily} />}
+        </Section>
+        <Section
+          title="Scan duration"
+          description="Completed scans in the period, with the period median."
+        >
+          {empty ?? (
+            <DotPlot
+              points={overview.duration_points}
+              median={overview.totals.current.median_duration_seconds}
+              start={overview.range.start}
+              end={overview.range.end}
+            />
+          )}
+        </Section>
+      </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Section
           title="Open findings by repository and severity"
@@ -83,19 +99,6 @@ function Sections({ overview }: { overview: AnalyticsOverviewOut }) {
           )}
         </Section>
       </div>
-      <Section
-        title="Scan duration"
-        description="Completed scans in the period, with the period median."
-      >
-        {empty ?? (
-          <DotPlot
-            points={overview.duration_points}
-            median={overview.totals.current.median_duration_seconds}
-            start={overview.range.start}
-            end={overview.range.end}
-          />
-        )}
-      </Section>
       <SummaryBlocks overview={overview} emptyState={empty} />
     </div>
   );

@@ -6,7 +6,7 @@ import { ChartTable } from "./chart-table";
 import { ChartTooltip } from "./chart-tooltip";
 import { RAMP_CLASSES, formatUtcDay, rampStep } from "./scales";
 
-const CELL = 11;
+const CELL = 15;
 const GAP = 2;
 const STEP = CELL + GAP;
 const LEFT = 28;

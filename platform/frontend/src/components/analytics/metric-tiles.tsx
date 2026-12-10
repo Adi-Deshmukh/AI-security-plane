@@ -68,7 +68,7 @@ export function MetricTiles({ overview }: { overview: AnalyticsOverviewOut }) {
           className="gap-1 px-5 py-4"
         >
           <p className="text-sm text-muted-foreground">{t.label}</p>
-          <p className="font-mono text-2xl font-medium tabular-nums">
+          <p className="text-3xl leading-9 font-medium tracking-[-0.02em]">
             {t.value}
           </p>
           <p className="text-xs text-muted-foreground">{t.delta}</p>
