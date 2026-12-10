@@ -154,6 +154,7 @@ Recent decisions affecting current work:
 | 261210-0z1 | Auto-PR for every passing fix; operator only merges or closes | idle-worker publish sweep with persisted backoff (migration 0009); FAILED proposals auto-requeued, never pushed; close-PR endpoint + UI | 202faae, 285d0a7, c6520ff | complete: backend 1584 passed, mypy/ruff clean, frontend remediation 73/73; not verified live (restart pending), e2e not run |
 | 261210-1uq | GitHub Actions push trigger -> incremental scan -> fix -> PR | migration 0010 CI columns; workflow auto-installed after first FULL scan (PyNaCl-sealed AISCP_TRIGGER_TOKEN secret); bearer-token POST /api/v1/ci/push (origin-exempt, tunnel host scoped to that path); set-up/reinstall button + badge | 7433712, e4b2fb5, 74b850f, 4a91a8d, 6bd208b, c00c5e9, 8062e75, 47b801b | complete except load flake: backend 1646 passed, 1 failed (scanner latency test, also fails on base commit under load), ruff/mypy clean; frontend vitest 208/208, eslint/tsc clean; dev DB at 0010; not verified against live GitHub |
 | 261210-3ng | Stale merged/closed PRs after a scan, push-workflow review, incremental commit label | post-scan PR sync; reopened finding with merged/closed PR gets a fresh attempt; workflow URL refresh + curl retry/secret fixes; migration 0011 scans.commit_subject + FindingOut.origin + Incremental badge | 4a96a9a, 9356fe0, 1c20e19, e0e22e2 | complete: affected backend suites + new tests pass, ruff/mypy clean; frontend vitest 211/211, eslint/tsc clean; full backend suite not run to completion; operator verified live restart |
+| 261210-ctm | Analytics page: scanner activity charts | GET /api/v1/analytics/overview (org-scoped, days 30/90/180, UTC buckets, null median, outcomes, current hotspots, AI sums, static-check verdicts); /analytics page with hand-written SVG charts + hidden tables; sidebar entry; docs/API_CONTRACTS.md | 25fa4e0, 8f5e6e5, dae775f | complete: backend gates (ruff, format, mypy, alembic check, pytest 1684 passed); frontend vitest 243/243, tsc/eslint clean; browser/dark-mode visuals not checked |
 
 ## Deferred Items
 
@@ -164,5 +165,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-12-09T13:49:24.535Z
-Stopped at: Completed quick 261209-aut (auto fix proposals)
+Stopped at: Completed quick 261210-ctm (analytics page)
 Resume file: None
