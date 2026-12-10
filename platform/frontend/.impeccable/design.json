@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T12:00:00Z",
+  "title": "Design System: AI Security Plane",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Ink", "canonical": "#171716", "tonalRamp": ["#171716", "#2e2e2c", "#52514d", "#6b6a66", "#8a8985", "#b5b4af", "#dcdbd7", "#fafaf9"] },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#fafaf9", "tonalRamp": ["#171716", "#2e2e2c", "#52514d", "#6b6a66", "#8a8985", "#b5b4af", "#dcdbd7", "#fafaf9"] },
+      "sheet": { "role": "neutral", "displayName": "Sheet", "canonical": "#ffffff" },
+      "graphite-text": { "role": "neutral", "displayName": "Graphite Text", "canonical": "#5f5e5a" },
+      "ink-800": { "role": "neutral", "displayName": "Ink 800", "canonical": "#2e2e2c" },
+      "ink-600": { "role": "neutral", "displayName": "Ink 600", "canonical": "#52514d" },
+      "ink-500": { "role": "neutral", "displayName": "Ink 500", "canonical": "#6b6a66" },
+      "ink-400": { "role": "neutral", "displayName": "Ink 400", "canonical": "#8a8985" },
+      "ink-300": { "role": "neutral", "displayName": "Ink 300 (rail)", "canonical": "#b5b4af" },
+      "ink-200": { "role": "neutral", "displayName": "Ink 200", "canonical": "#dcdbd7" },
+      "ink-150": { "role": "neutral", "displayName": "Ink 150 (hairline)", "canonical": "#e7e6e3" },
+      "ink-100": { "role": "neutral", "displayName": "Ink 100 (wash)", "canonical": "#f1f0ed" },
+      "sidebar-paper": { "role": "neutral", "displayName": "Sidebar Paper", "canonical": "#f4f3f1" },
+      "passed-green": { "role": "state", "displayName": "Passed Green", "canonical": "#1f7a4d", "tonalRamp": ["#0f3d26", "#175c3a", "#1f7a4d", "#2f9563", "#4ead7c", "#86c9a5", "#c2e3d0", "#eef7f2"] },
+      "medium-amber": { "role": "state", "displayName": "Medium Amber", "canonical": "#a15c07", "tonalRamp": ["#4a2a03", "#743f05", "#a15c07", "#bf7a1f", "#d9a04a", "#e8c287", "#f4e0c2", "#fbf4ea"] },
+      "finding-red": { "role": "state", "displayName": "Finding Red", "canonical": "#b42318", "tonalRamp": ["#55100b", "#821a12", "#b42318", "#d44a3b", "#f0705f", "#f5a398", "#fad1cb", "#fdf0ee"] },
+      "high-rust": { "role": "state", "displayName": "High Rust", "canonical": "#c2410c", "tonalRamp": ["#5a1e06", "#8c3009", "#c2410c", "#d9662e", "#ec8a52", "#f3b38d", "#f9d9c5", "#fdf2eb"] },
+      "night-ground": { "role": "neutral", "displayName": "Night Ground", "canonical": "#121211", "tonalRamp": ["#0e0e0d", "#121211", "#1a1a19", "#1f1f1d", "#242422", "#2a2a28", "#2c2c2a", "#363633"] },
+      "night-ink": { "role": "primary", "displayName": "Night Ink", "canonical": "#ecebe8" },
+      "night-graphite-text": { "role": "neutral", "displayName": "Night Graphite Text", "canonical": "#a3a29d" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Site hero, page-hero H1 and the close headline. 2.75rem mobile to 4.25-4.5rem at lg, text-balance." },
+      "headline": { "displayName": "Headline", "purpose": "Site section H2, 2.25rem to 3rem." },
+      "page-title": { "displayName": "Page title", "purpose": "App PageHeader H1." },
+      "title": { "displayName": "Title", "purpose": "Site H3 and list-item titles." },
+      "card-title": { "displayName": "Card title", "purpose": "App card headings and empty-state headings." },
+      "body-site": { "displayName": "Body (site)", "purpose": "Marketing section copy in muted graphite." },
+      "body": { "displayName": "Body (app)", "purpose": "Table cells, descriptions, app copy." },
+      "label": { "displayName": "Label", "purpose": "Badges, filter labels, meta. Sentence case, no tracking." },
+      "data": { "displayName": "Data", "purpose": "Geist Mono for SHAs, paths, rule IDs and counts only." }
+    },
+    "shadows": [
+      { "name": "overlay-md", "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)", "purpose": "Dropdown and select popups only (Tailwind shadow-md via shadcn primitives)." },
+      { "name": "overlay-lg", "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)", "purpose": "Sheet and dropdown sub-menus only. No in-page surface uses a shadow." }
+    ],
+    "motion": [
+      { "name": "site-ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Entrances and hovers on the site." },
+      { "name": "site-ease-in-out", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "Live-status dot pulse." },
+      { "name": "site-enter", "value": "700ms site-ease-out, fade + translateY(12px), stagger 0/90/180ms", "purpose": "The single load entrance on hero content." },
+      { "name": "hover", "value": "200ms site-ease-out", "purpose": "CTA background, arrow nudge, link underline." },
+      { "name": "horizontal-scroll", "value": "GSAP ScrollTrigger pin, scrub 0.5, >=1024px and no-preference only", "purpose": "Sideways pass over capability panels with a 1px progress hairline." },
+      { "name": "parallax", "value": "GSAP scrub, travel 60 / -90 / -120 px", "purpose": "Section rails, headings and the close ring." },
+      { "name": "marquee", "value": "36-52 px/s base + decayed scroll velocity", "purpose": "Log ticker and fit strip; pauses on hover/focus." },
+      { "name": "smooth-scroll", "value": "Lenis lerp 0.11 on GSAP ticker", "purpose": "Site only; skipped under reduced motion." },
+      { "name": "site-pulse-dot", "value": "1.8s opacity 1 -> 0.35, infinite", "purpose": "Live status in product mocks; the only loop." },
+      { "name": "reduced-motion", "value": "prefers-reduced-motion: reduce", "purpose": "No Lenis, no WebGL canvas (static SVG graph), no entrance, no parallax/pin, marquee becomes a scrollable row; app durations collapse to 0.01ms." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one ink action per view.",
+      "html": "<button class=\"ds-btn-primary\">Run scan</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: var(--primary, #171716); color: var(--primary-foreground, #fafaf9); font: 500 14px/1 'Schibsted Grotesk', Geist, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms, transform 150ms; } .ds-btn-primary:hover { background: color-mix(in oklch, var(--primary, #171716) 80%, transparent); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring, #171716); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring, #171716) 50%, transparent); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions; also the unpressed filter toggle.",
+      "html": "<button class=\"ds-btn-outline\">Apply</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--border, #e7e6e3); border-radius: 10px; background: var(--background, #fafaf9); color: var(--foreground, #171716); font: 500 14px/1 'Schibsted Grotesk', Geist, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-btn-outline:hover { background: var(--muted, #f1f0ed); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring, #171716); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring, #171716) 50%, transparent); }"
+    },
+    {
+      "name": "Site CTA",
+      "kind": "button",
+      "refersTo": "site-cta",
+      "description": "Get started, in the hero and the close.",
+      "html": "<a class=\"ds-site-cta\" href=\"#\">Get started <svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a>",
+      "css": ".ds-site-cta { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 10px; background: #171716; color: #fafaf9; font: 500 15px/1 'Schibsted Grotesk', Geist, system-ui, sans-serif; text-decoration: none; transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-site-cta svg { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-site-cta:hover { background: #2e2e2c; } .ds-site-cta:hover svg { transform: translateX(2px); } .ds-site-cta:active { transform: scale(0.98); } .ds-site-cta:focus-visible { outline: 2px solid #171716; outline-offset: 3px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge-ok",
+      "description": "Status is always icon + text. Tones: ok, warning, error, neutral.",
+      "html": "<span class=\"ds-status ds-status-ok\"><svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Passed</span> <span class=\"ds-status ds-status-error\"><svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/></svg>Failed</span> <span class=\"ds-status ds-status-neutral\"><svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-dasharray=\"3 3\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg>Not applicable</span>",
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 8px; font: 400 12px/16px 'Schibsted Grotesk', Geist, system-ui, sans-serif; white-space: nowrap; } .ds-status-ok { color: var(--status-ok, #1f7a4d); background: color-mix(in oklch, var(--status-ok, #1f7a4d) 9%, transparent); } .ds-status-warning { color: var(--status-warning, #a15c07); background: color-mix(in oklch, var(--status-warning, #a15c07) 9%, transparent); } .ds-status-error { color: var(--status-error, #b42318); background: color-mix(in oklch, var(--status-error, #b42318) 9%, transparent); } .ds-status-neutral { color: var(--status-neutral, #5f5e5a); background: color-mix(in oklch, var(--status-neutral, #5f5e5a) 9%, transparent); }"
+    },
+    {
+      "name": "Severity Badge",
+      "kind": "chip",
+      "refersTo": "severity-badge",
+      "description": "Severity is always dot + text, no fill.",
+      "html": "<span class=\"ds-sev ds-sev-critical\"><span class=\"ds-sev-dot\"></span>Critical</span> <span class=\"ds-sev ds-sev-high\"><span class=\"ds-sev-dot\"></span>High</span> <span class=\"ds-sev ds-sev-medium\"><span class=\"ds-sev-dot\"></span>Medium</span> <span class=\"ds-sev ds-sev-low\"><span class=\"ds-sev-dot\"></span>Low</span>",
+      "css": ".ds-sev { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/16px 'Schibsted Grotesk', Geist, system-ui, sans-serif; } .ds-sev-dot { width: 8px; height: 8px; border-radius: 9999px; background: currentColor; } .ds-sev-critical { color: var(--severity-critical, #b42318); } .ds-sev-high { color: var(--severity-high, #c2410c); } .ds-sev-medium { color: var(--severity-medium, #a15c07); } .ds-sev-low { color: var(--severity-low, #52514d); }"
+    },
+    {
+      "name": "Filter Toggle",
+      "kind": "chip",
+      "refersTo": "filter-toggle",
+      "description": "aria-pressed toggle: outline at rest, ink when pressed, severity dot kept.",
+      "html": "<button class=\"ds-toggle\" aria-pressed=\"true\"><span class=\"ds-toggle-dot\" style=\"background:#b42318\"></span>Critical</button> <button class=\"ds-toggle\" aria-pressed=\"false\"><span class=\"ds-toggle-dot\" style=\"background:#a15c07\"></span>Medium</button>",
+      "css": ".ds-toggle { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid var(--border, #e7e6e3); border-radius: 8px; background: var(--background, #fafaf9); color: var(--foreground, #171716); font: 500 12px/1 'Schibsted Grotesk', Geist, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-toggle:hover { background: var(--muted, #f1f0ed); } .ds-toggle[aria-pressed=\"true\"] { background: var(--primary, #171716); color: var(--primary-foreground, #fafaf9); border-color: transparent; } .ds-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring, #171716) 50%, transparent); } .ds-toggle-dot { width: 6px; height: 6px; border-radius: 9999px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat sheet on paper with a 1px foreground/10 ring; no shadow.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Open findings</div><div class=\"ds-card-desc\">Across all connected repositories.</div><div class=\"ds-card-metric\">12</div></div>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 14px; background: var(--card, #ffffff); color: var(--card-foreground, #171716); box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground, #171716) 10%, transparent); font-family: 'Schibsted Grotesk', Geist, system-ui, sans-serif; } .ds-card-title { font-size: 16px; line-height: 24px; font-weight: 500; } .ds-card-desc { margin-top: -12px; font-size: 14px; line-height: 20px; color: var(--muted-foreground, #5f5e5a); } .ds-card-metric { font-size: 36px; line-height: 40px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Brand Mark",
+      "kind": "custom",
+      "refersTo": "brand-mark",
+      "description": "Main line with a fix branch that forks and merges back; hollow node filled with the page ground.",
+      "html": "<span class=\"ds-brand\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path d=\"M5 2v20\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><path d=\"M5 6c0 4 12 2 12 6s-12 2-12 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"17\" cy=\"12\" r=\"3\" fill=\"var(--background, #fafaf9)\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>AI Security Plane</span>",
+      "css": ".ds-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--foreground, #171716); font: 500 15px/20px 'Schibsted Grotesk', Geist, system-ui, sans-serif; }"
+    },
+    {
+      "name": "Data Table Row",
+      "kind": "custom",
+      "refersTo": "table",
+      "description": "Hairline rows, muted hover; rule name over mono rule ID; mono location.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Severity</th><th>Rule</th><th>Location</th></tr></thead><tbody><tr><td><span style=\"display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#b42318\"><span style=\"width:8px;height:8px;border-radius:9999px;background:#b42318\"></span>Critical</span></td><td><div class=\"ds-table-main\">Use of eval</div><div class=\"ds-table-mono\">INJ-EVAL-PY</div></td><td class=\"ds-table-mono\">app/views.py:42</td></tr></tbody></table>",
+      "css": ".ds-table { width: 100%; border-collapse: collapse; font: 400 14px/20px 'Schibsted Grotesk', Geist, system-ui, sans-serif; color: var(--foreground, #171716); } .ds-table th { height: 40px; padding: 0 8px; text-align: left; font-weight: 500; border-bottom: 1px solid var(--border, #e7e6e3); } .ds-table td { padding: 8px; border-bottom: 1px solid var(--border, #e7e6e3); } .ds-table tbody tr:hover { background: color-mix(in oklch, var(--muted, #f1f0ed) 50%, transparent); } .ds-table-main { font-weight: 500; } .ds-table-mono { font: 400 12px/16px 'Geist Mono', ui-monospace, monospace; color: var(--muted-foreground, #5f5e5a); font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Branch Graph",
+    "overview": "The product is drawn as a commit graph on paper. A finding forks off the main line, gathers proposal and verdict commits, and merges back only when the user clicks. On the site this is literal: a 3D graph in the hero, a parallaxed rail beside each inner-page title, a hollow merge ring at the close. In the app it is quieter: the brand mark is a fork-and-merge glyph, and the sidebar's active item carries a short ink rail.\n\nThe ground is warm off-white paper, the structure is a slightly warm graphite ramp, and ink (near-black) draws rails, nodes and the single primary action. Colour carries no brand. It appears only to say something happened: red for findings and failures, green for passed and merged, amber for medium and warnings. Depth comes from surface steps and hairlines, not shadows. Type is one grotesk at two weights; mono is a data voice, never a costume.\n\nThe app is denser and stiller than the site. It keeps the same palette and type, uses weights 400 and 500 only, sentence case throughout, and turns the ramp around for dark mode rather than inventing a second palette.",
+    "keyCharacteristics": [
+      "Paper ground, graphite ramp, ink for structure and the primary action.",
+      "Colour is state, never decoration.",
+      "Status is icon + text; severity is dot + text. Never colour alone.",
+      "One family (Schibsted Grotesk), weights 400 and 500; Geist Mono only for SHAs, paths, rule IDs, counts.",
+      "Flat surfaces; depth from tone steps and 1px borders.",
+      "Site motion is scroll-scrubbed; the app barely moves."
+    ],
+    "rules": [
+      { "name": "The Colour Is State Rule", "body": "No hue appears unless it reports a state. Brand, emphasis, links and selection are ink. Red means a finding or failure, green means passed or merged, amber means medium or warning. Nothing else.", "section": "colors" },
+      { "name": "The One Ramp Rule", "body": "Dark mode is the same graphite ramp inverted, not a new palette. New surfaces pick from the existing steps.", "section": "colors" },
+      { "name": "The Two Weights Rule", "body": "Shipped type uses 400 and 500 only. 600 is loaded but no element uses it; reserve it for a genuine exception.", "section": "typography" },
+      { "name": "The Data Voice Rule", "body": "Mono is for machine strings and numbers: SHAs, paths, rule IDs, counts. Never for prose, headings or labels.", "section": "typography" },
+      { "name": "The Sentence Case Rule", "body": "No uppercase, no tracked-out labels, anywhere in the build.", "section": "typography" },
+      { "name": "The Surface Step Rule", "body": "A container is lifted by a lighter (or in dark, lighter-graphite) surface and a hairline, never by a shadow. Shadows belong only to layers that float over the page.", "section": "elevation" },
+      { "name": "The Scroll Owns Motion Rule", "body": "On the site, motion is either scrubbed by scroll or a single load entrance. Nothing loops except a live-status dot.", "section": "motion" }
+    ],
+    "dos": [
+      "Do keep Ink as the only emphasis colour; one Ink action per view.",
+      "Do render status as icon + text (StatusBadge) and severity as dot + text (SeverityBadge). Reuse them; don't restyle per page.",
+      "Do lift containers with a surface step and a hairline (Sheet on Paper, 1px foreground/10 ring).",
+      "Do set mono only on SHAs, paths, rule IDs and counts, with tabular numerals.",
+      "Do keep the dashboard order Configuration, System health, Repositories, Open findings, with findings in the wide 2fr column (D-30).",
+      "Do give every motion a static resting state that is the final state, and gate every scroll effect on prefers-reduced-motion: no-preference.",
+      "Do draw new illustrations from the graph vocabulary: main line, curved branch, solid node for done, hollow ring for not-run or waiting.",
+      "Do choose dark-mode values from the night ramp in globals.css, lifting state colours for contrast as the existing ones do."
+    ],
+    "donts": [
+      "Don't use colour for brand, emphasis, links or decoration. A hue always means a state.",
+      "Don't convey severity or status by colour alone.",
+      "Don't add shadows to in-page surfaces; shadows are for floating overlays only.",
+      "Don't use weight 600 or bold for ordinary headings, uppercase labels or letter-spaced eyebrows.",
+      "Don't use gradients or glass; the only gradient in the build is the marquee's edge mask.",
+      "Don't set prose or headings in Geist Mono.",
+      "Don't add looping or time-driven motion to the site beyond the live-status dot.",
+      "Don't set Ink 400 (#8a8985) as small text on Paper: it measures 3.35:1, below AA. (Info severity was moved to Ink 500 for this reason.)"
+    ]
+  }
+}
